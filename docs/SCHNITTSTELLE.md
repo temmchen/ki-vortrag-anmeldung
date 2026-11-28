@@ -84,8 +84,9 @@ Regeln (Formular hält sie ein, Worker prüft sie erneut):
 | `website` | Köderfeld, im Formular unsichtbar; Menschen senden `""` oder lassen es weg |
 
 Längen zählen in Unicode-Zeichen (Codepunkte, in JavaScript `[...text].length`), nicht in UTF-16-Einheiten.
-Texte werden vor dem Zählen bereinigt: Unicode-Normalform NFC, Steuerzeichen entfernt (Zeilenumbruch `\n` bleibt nur in
-`frage` erhalten), Leerraum an Anfang und Ende entfernt, mehrfache Leerzeichen zu einem zusammengefasst.
+Texte werden vor dem Zählen bereinigt: Unicode-Normalform NFC; Tabulator und Zeilenumbruch werden zu einem Leerzeichen
+(nur in `frage` bleibt der Zeilenumbruch erhalten, `\r\n` und `\r` werden dort zu `\n`); übrige Steuerzeichen entfernt;
+Leerraum an Anfang und Ende entfernt; mehrfache Leerzeichen zu einem zusammengefasst.
 
 ## 4. Antworten des Workers
 
@@ -111,6 +112,10 @@ Fehlerform: `{ "ok": false, "fehler": "<code>", "meldung": "<kurzer deutscher Sa
 Das Formular zeigt `meldung`; fehlt sie oder ist die Antwort kein JSON, einen allgemeinen Satz
 („Das hat leider nicht geklappt. Bitte später noch einmal versuchen.“). Antworten nennen nie Token, Repo-Namen oder
 Rohtexte der GitHub-API.
+
+Fehlt `ALLOWED_ORIGIN`, `GITHUB_TOKEN` oder `GITHUB_REPO`, nimmt der Worker nichts an (500 `konfiguration`); ohne
+`Origin`-Kopfzeile gilt immer 403. Einträge in `mitbringsel` ohne Auswahl und ohne Sonstiges verwirft der Worker
+stillschweigend.
 
 Weitere Wege: `OPTIONS /submit` → 204 mit CORS-Kopfzeilen; `GET /health` → 200 `{ "ok": true }` (ohne CORS-Freigabe).
 
@@ -151,8 +156,9 @@ Der Worker bereinigt die Einsendung, entfernt `website`, ergänzt `id` und `eing
 ```
 
 - `id` = `<JJJJMMTT>T<HHMMSS>Z-<slug>-<4 Hex-Zeichen Zufall>`; `slug` = `nachname-vorname` in Kleinbuchstaben,
-  Umlaute umgeschrieben (ä→ae, ö→oe, ü→ue, ß→ss), übrige Akzente entfernt, alles außer `a–z0–9` zu `-`,
-  höchstens 40 Zeichen, bei leerem Ergebnis `anmeldung`.
+  Umlaute umgeschrieben (ä→ae, ö→oe, ü→ue, ß→ss), Sonderbuchstaben umgeschrieben (ł→l, ø→o, đ→d, æ→ae, œ→oe, þ→th),
+  übrige Akzente entfernt, alles außer `a–z0–9` zu `-`, mehrere `-` zu einem, höchstens 40 Zeichen, `-` an Anfang
+  und Ende entfernt (auch nach dem Kürzen), bei leerem Ergebnis `anmeldung`.
 - Aufruf: `PUT {GITHUB_API}/repos/{GITHUB_REPO}/contents/data/responses/<id>.json` mit
   `{ "message": "Anmeldung <id>", "content": "<Base64 von UTF-8>", "branch": "<GITHUB_BRANCH>" }`,
   Kopfzeilen `Authorization: Bearer <GITHUB_TOKEN>`, `Accept: application/vnd.github+json`,

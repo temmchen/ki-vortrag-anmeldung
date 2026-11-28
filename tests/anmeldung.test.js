@@ -229,3 +229,14 @@ test('Öffentliche Dateien: kein HTML aus Texten, kein Browserspeicher, keine Pe
   const ics = logik.erzeugeIcs(config, { jetzt: new Date('2026-11-28T10:00:00Z'), uid: 'x' });
   assert.match(ics, /^PRODID:-\/\/ki-vortrag-anmeldung\/\/Anmeldung\/\/DE\r$/m);
 });
+
+test('Käsebühne nur in Schritt 3 und auf der Dankesseite mit Käseabend', () => {
+  assert.equal(logik.kaesebuehne('formular', 3), true);
+  for (const n of [1, 2, 4]) assert.equal(logik.kaesebuehne('formular', n), false);
+  assert.equal(logik.kaesebuehne('erfolg', 0, true), true);
+  assert.equal(logik.kaesebuehne('erfolg', 0, false), false);
+  for (const z of ['laden', 'ladefehler', 'geschlossen']) assert.equal(logik.kaesebuehne(z, 3, true), false);
+  const svg = fs.readFileSync(path.join(WURZEL, 'assets', 'kaesetafel.svg'), 'utf8');
+  assert.doesNotMatch(svg, /<script|<image|<text|<foreignObject|https?:\/\/(?!www\.w3\.org\/)|generator/i);
+  assert.ok(Buffer.byteLength(svg) < 60 * 1024, 'kaesetafel.svg zu groß');
+});

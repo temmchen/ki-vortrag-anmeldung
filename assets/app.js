@@ -402,6 +402,16 @@
     return zeilen.map(icsFalten).join('\r\n') + '\r\n';
   }
 
+  /**
+   * Käsebühne (Illustration Käsetafel): sichtbar in Schritt 3 des Formulars und auf der Dankesseite,
+   * wenn die Person zum Käseabend bleibt. ansicht = 'formular' | 'erfolg' | sonstiger Zustand.
+   */
+  function kaesebuehne(ansicht, schritt, kaeseabend) {
+    if (ansicht === 'formular') return schritt === 3;
+    if (ansicht === 'erfolg') return kaeseabend === true;
+    return false;
+  }
+
   function dateiname(titel) {
     const s = bereinigen(titel).toLowerCase()
       .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
@@ -416,7 +426,7 @@
     baueEinsendung, pruefeZustand, pruefeEinsendung,
     ortsdatum, anmeldungGeschlossen, ermittleSubmitUrl,
     formatiereDatum, formatiereUhrzeit, terminText, ortText, fristText,
-    werteAntwortAus, feldZiel, erzeugeIcs, dateiname
+    werteAntwortAus, feldZiel, erzeugeIcs, dateiname, kaesebuehne
   };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -467,6 +477,12 @@
 
     function zeigeZustand(name) {
       Object.keys(ui).forEach((k) => { ui[k].hidden = k !== name; });
+      if (name !== 'formular') setzeBuehne(kaesebuehne(name));
+    }
+
+    /* Klasse am <body> schaltet die Illustration Käsetafel (style.css: .buehne-kaese) */
+    function setzeBuehne(an) {
+      document.body.classList.toggle('buehne-kaese', an);
     }
 
     function fokussiere(element) {
@@ -667,6 +683,7 @@
         else li.removeAttribute('aria-current');
       });
       knopfZurueck.hidden = n === 1;
+      setzeBuehne(kaesebuehne('formular', n));
       knopfWeiter.textContent = n < SCHRITTE ? 'Weiter' : 'Anmeldung absenden';
       if (n === SCHRITTE) baueZusammenfassung();
       if (n !== SCHRITTE) zeigeMeldung('');
@@ -833,6 +850,7 @@
       $('erfolg-mitbringsel').hidden = !e.kaeseabend || !e.mitbringsel.length;
       $('erfolg-kalender-zeile').hidden = !(e.vortrag || e.kaeseabend);
       zeigeZustand('erfolg');
+      setzeBuehne(kaesebuehne('erfolg', 0, e.kaeseabend));
       fokussiere($('erfolg-titel'));
     }
 

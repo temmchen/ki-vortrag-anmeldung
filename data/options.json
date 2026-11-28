@@ -1,0 +1,39 @@
+{
+  "hinweis": "Bitte ausschließlich hochqualitativ – der Käse hat einen Ruf zu verlieren.",
+  "kategorien": [
+    {
+      "id": "wein",
+      "titel": "Wein",
+      "optionen": ["Rotwein", "Weißwein", "Schaumwein", "alkoholfrei"],
+      "sonstiges": true
+    },
+    {
+      "id": "brot",
+      "titel": "Brot",
+      "optionen": ["Baguette", "Sauerteigbrot", "Nussbrot"],
+      "sonstiges": true
+    },
+    {
+      "id": "kaese",
+      "titel": "Käse",
+      "optionen": [
+        "Gruyère AOP",
+        "Appenzeller",
+        "Vacherin Mont-d'Or",
+        "Tête de Moine",
+        "Comté",
+        "Brie de Meaux",
+        "Roquefort",
+        "Manchego",
+        "Parmigiano Reggiano"
+      ],
+      "sonstiges": true
+    },
+    {
+      "id": "beilagen",
+      "titel": "Beilagen",
+      "optionen": ["Trauben", "Feigen", "Nüsse", "Senf/Chutney"],
+      "sonstiges": true
+    }
+  ]
+}

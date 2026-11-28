@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "einsendung.schema.json",
+  "title": "Einsendung (Browser an Worker)",
+  "description": "Inhalt des POST /submit. Längen zählen in Unicode-Zeichen (Codepunkten).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "vorname", "nachname", "vortrag", "frage", "kaeseabend", "mitbringsel"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "vorname": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S" },
+    "nachname": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S" },
+    "vortrag": { "type": "boolean" },
+    "frage": { "type": "string", "maxLength": 600 },
+    "kaeseabend": { "type": "boolean" },
+    "mitbringsel": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/mitbringsel" }
+    },
+    "website": {
+      "description": "Köderfeld. Menschen lassen es leer.",
+      "type": "string",
+      "maxLength": 200
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "vortrag": { "const": false } } },
+      "then": { "properties": { "frage": { "const": "" } } }
+    },
+    {
+      "if": { "properties": { "kaeseabend": { "const": false } } },
+      "then": { "properties": { "mitbringsel": { "maxItems": 0 } } }
+    }
+  ],
+  "$defs": {
+    "mitbringsel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kategorie", "auswahl", "sonstiges"],
+      "properties": {
+        "kategorie": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S" },
+        "auswahl": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S" }
+        },
+        "sonstiges": { "type": "string", "maxLength": 80 }
+      }
+    }
+  }
+}

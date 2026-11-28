@@ -25,23 +25,28 @@
     return Array.from(typeof text === 'string' ? text : '').length;
   }
 
+  // Unsichtbare Format- und Steuerzeichen, die entfernt werden: weiches Trennzeichen, Nullbreite
+  // (U+200B–U+200D), Richtungsmarken und Bidi-Steuerzeichen (U+200E/F, U+202A–U+202E, U+2066–U+2069),
+  // Wortverbinder und unsichtbare Operatoren (U+2060–U+2064), U+061C, U+180E, U+206A–U+206F, BOM.
+  // Gleiche Liste wie im Worker.
+  const UNSICHTBAR = /[­؜᠎​-‏‪-‮⁠-⁤⁦-⁯﻿]/g;
+
   /**
-   * Bereinigung laut Vertrag: NFC, Steuerzeichen entfernen (\n bleibt nur bei mehrzeilig),
-   * Leerraum an Anfang und Ende weg, mehrfache Leerzeichen zu einem.
+   * Bereinigung laut Vertrag: NFC; unsichtbare Zeichen weg; Tabulator und Zeilenumbruch werden zu
+   * einem Leerzeichen (nur bei mehrzeilig bleibt \n, \r\n und \r werden zu \n); übrige Steuerzeichen
+   * entfernt; Leerraum an Anfang und Ende weg; mehrfache Leerzeichen zu einem.
    */
   function bereinigen(wert, mehrzeilig) {
     if (typeof wert !== 'string') return '';
     let t = wert.normalize('NFC');
-    if (mehrzeilig) {
-      t = t.replace(/\r\n?/g, '\n');
-      t = t.replace(/\p{Cc}/gu, (z) => (z === '\n' ? z : ''));
-      t = t.replace(/[^\S\n]+/g, ' ');
-      t = t.replace(/ ?\n ?/g, '\n');
-    } else {
-      t = t.replace(/\p{Cc}/gu, '');
-      t = t.replace(/\s+/g, ' ');
-    }
-    return t.trim().normalize('NFC');
+    if (mehrzeilig) t = t.replace(/\r\n?/g, '\n');
+    t = t.replace(UNSICHTBAR, '');
+    t = t.replace(/\p{Cc}/gu, (z) => {
+      if (z === '\n' && mehrzeilig) return z;
+      return /[\t\n\v\f\r\u0085]/.test(z) ? ' ' : '';
+    });
+    t = t.replace(/[^\S\n]+/g, ' ');
+    return t.normalize('NFC').trim();
   }
 
   function istText(t, min, max) {
@@ -363,7 +368,7 @@
     const zeilen = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Tom Bleyer//Anmeldung//DE',
+      'PRODID:-//ki-vortrag-anmeldung//Anmeldung//DE',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'BEGIN:VTIMEZONE',

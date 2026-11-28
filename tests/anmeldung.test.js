@@ -134,8 +134,17 @@ test('(e) Leerraum, Umlaute, Emoji und genau 600 Zeichen', () => {
 test('Bereinigung: NFC, Steuerzeichen, Zeilenumbruch nur in der Frage', () => {
   assert.equal(logik.bereinigen('Schüler'), 'Schüler');
   assert.equal(logik.bereinigen('  a   b \t c  '), 'a b c');
-  assert.equal(logik.bereinigen('Zeile 1\nZeile 2'), 'Zeile 1Zeile 2');
-  assert.equal(logik.bereinigen('  Zeile  1 \r\n  Zeile\u00002  ', true), 'Zeile 1\nZeile2');
+  // Vertrag: Tabulator und Zeilenumbruch werden zu EINEM Leerzeichen, nicht entfernt
+  assert.equal(logik.bereinigen('Zeile 1\nZeile 2'), 'Zeile 1 Zeile 2');
+  assert.equal(logik.bereinigen('Jean\tClaude'), 'Jean Claude');
+  assert.equal(logik.bereinigen('Jean \t\r\n Claude'), 'Jean Claude');
+  // nur in der Frage bleibt \n; \r\n und \r werden zu \n; übrige Steuerzeichen entfernt
+  assert.equal(logik.bereinigen('  Zeile  1 \r\n  Zeile\u00002  ', true), 'Zeile 1 \n Zeile2');
+  assert.equal(logik.bereinigen('a\rb\r\nc\td', true), 'a\nb\nc d');
+  // unsichtbare Zeichen (Nullbreite, Bidi-Steuerzeichen, BOM) werden entfernt – wie im Worker
+  assert.equal(logik.bereinigen('Er​ika‮abc‬⁦x⁩﻿‏'), 'Erikaabcx');
+  assert.equal(logik.bereinigen('​‍ ⁠'), '');
+  assert.equal(logik.bereinigen('e​́'), 'é');
   assert.equal(logik.zeichen('😀ä'), 2);
 });
 
@@ -210,4 +219,13 @@ test('Kalenderdatei ohne Namen, Ortszeit Luxemburg', () => {
   assert.match(ics, /DTSTAMP:20261128T101500Z\r\n/);
   assert.doesNotMatch(ics, /Mustermann|Erika/);
   assert.equal(logik.dateiname(config.titel), 'ki-vortrag-mit-kaeseabend.ics');
+});
+
+test('Öffentliche Dateien: kein HTML aus Texten, kein Browserspeicher, keine Personennamen', () => {
+  const dateien = ['assets/app.js', 'index.html'].map((d) => fs.readFileSync(path.join(WURZEL, d), 'utf8'));
+  for (const text of dateien) {
+    assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|\beval\(/);
+  }
+  const ics = logik.erzeugeIcs(config, { jetzt: new Date('2026-11-28T10:00:00Z'), uid: 'x' });
+  assert.match(ics, /^PRODID:-\/\/ki-vortrag-anmeldung\/\/Anmeldung\/\/DE\r$/m);
 });

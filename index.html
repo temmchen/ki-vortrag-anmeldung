@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <title>Anmeldung</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <main class="seite">
+    <article class="karte">
+      <header class="kopf">
+        <p class="kopf-marke">Anmeldung</p>
+        <h1 id="titel">Anmeldung</h1>
+        <p id="untertitel" class="untertitel" hidden></p>
+        <dl id="eckdaten" class="eckdaten" hidden>
+          <div class="eckdatum">
+            <dt>Termin</dt>
+            <dd id="kopf-termin"></dd>
+          </div>
+          <div class="eckdatum">
+            <dt>Ort</dt>
+            <dd id="kopf-ort"></dd>
+          </div>
+          <div class="eckdatum" id="kopf-frist-zeile" hidden>
+            <dt>Frist</dt>
+            <dd id="kopf-frist"></dd>
+          </div>
+          <div class="eckdatum" id="kopf-kontakt-zeile" hidden>
+            <dt>Rückfragen</dt>
+            <dd id="kopf-kontakt"></dd>
+          </div>
+        </dl>
+      </header>
+
+      <section id="zustand-laden" class="zustand" aria-live="polite">
+        <p class="leise">Die Angaben zur Veranstaltung werden geladen …</p>
+      </section>
+
+      <section id="zustand-ladefehler" class="zustand" hidden>
+        <h2 tabindex="-1">Die Seite konnte nicht geladen werden</h2>
+        <p role="alert">Die Angaben zur Veranstaltung waren gerade nicht erreichbar. Bitte prüfen Sie Ihre Verbindung.</p>
+        <p><button type="button" id="knopf-erneut" class="knopf knopf-haupt">Erneut versuchen</button></p>
+      </section>
+
+      <section id="zustand-geschlossen" class="zustand" hidden>
+        <h2 id="geschlossen-titel" tabindex="-1">Anmeldung geschlossen</h2>
+        <p>Die Anmeldefrist ist abgelaufen. Eine Anmeldung über diese Seite ist nicht mehr möglich.</p>
+        <p id="geschlossen-kontakt" hidden></p>
+      </section>
+
+      <form id="formular" class="formular" novalidate hidden>
+        <div class="fortschritt">
+          <p id="fortschritt-text" class="fortschritt-text">Schritt 1 von 4</p>
+          <ol class="fortschritt-leiste">
+            <li data-schritt="1"><span class="fortschritt-name">Name</span></li>
+            <li data-schritt="2"><span class="fortschritt-name">Vortrag</span></li>
+            <li data-schritt="3"><span class="fortschritt-name">Käseabend</span></li>
+            <li data-schritt="4"><span class="fortschritt-name">Übersicht</span></li>
+          </ol>
+        </div>
+
+        <section class="schritt" data-schritt="1" aria-labelledby="s1-titel">
+          <h2 id="s1-titel" tabindex="-1">Ihr Name</h2>
+          <div class="feld">
+            <label for="vorname">Vorname</label>
+            <input type="text" id="vorname" name="vorname" data-feld="vorname" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="next" required>
+            <p id="fehler-vorname" class="feldfehler" hidden></p>
+          </div>
+          <div class="feld">
+            <label for="nachname">Nachname</label>
+            <input type="text" id="nachname" name="nachname" data-feld="nachname" autocomplete="family-name" autocapitalize="words" spellcheck="false" enterkeyhint="next" required>
+            <p id="fehler-nachname" class="feldfehler" hidden></p>
+          </div>
+        </section>
+
+        <section class="schritt" data-schritt="2" aria-labelledby="s2-titel" hidden>
+          <h2 id="s2-titel" tabindex="-1">KI-Vortrag</h2>
+          <fieldset id="gruppe-vortrag" class="gruppe">
+            <legend>Nehmen Sie am KI-Vortrag teil?</legend>
+            <div class="wahlen">
+              <label class="wahl"><input type="radio" name="vortrag" id="vortrag-ja" value="ja" data-feld="vortrag" required><span>Ja</span></label>
+              <label class="wahl"><input type="radio" name="vortrag" id="vortrag-nein" value="nein" data-feld="vortrag"><span>Nein</span></label>
+            </div>
+            <p id="fehler-vortrag" class="feldfehler" hidden></p>
+          </fieldset>
+          <div id="block-frage" class="feld abhaengig" hidden>
+            <label for="frage">Welche Frage brennt Ihnen unter den Nägeln? Wo könnte KI im Schulalltag Arbeit erleichtern und den Schülerinnen und Schülern zugutekommen?</label>
+            <p id="frage-hinweis" class="leise klein">Freiwillig, höchstens 600 Zeichen.</p>
+            <textarea id="frage" name="frage" data-feld="frage" rows="5" aria-describedby="frage-hinweis frage-zaehler"></textarea>
+            <p id="frage-zaehler" class="zaehler">0 von 600 Zeichen</p>
+            <p id="frage-ansage" class="unsichtbar" aria-live="polite"></p>
+            <p id="fehler-frage" class="feldfehler" hidden></p>
+          </div>
+        </section>
+
+        <section class="schritt" data-schritt="3" aria-labelledby="s3-titel" hidden>
+          <h2 id="s3-titel" tabindex="-1">Käseabend</h2>
+          <fieldset id="gruppe-kaeseabend" class="gruppe">
+            <legend>Bleiben Sie zum Käseabend?</legend>
+            <div class="wahlen">
+              <label class="wahl"><input type="radio" name="kaeseabend" id="kaeseabend-ja" value="ja" data-feld="kaeseabend" required><span>Ja</span></label>
+              <label class="wahl"><input type="radio" name="kaeseabend" id="kaeseabend-nein" value="nein" data-feld="kaeseabend"><span>Nein</span></label>
+            </div>
+            <p id="fehler-kaeseabend" class="feldfehler" hidden></p>
+          </fieldset>
+          <div id="block-mitbringsel" class="abhaengig" hidden>
+            <h3>Was bringen Sie mit?</h3>
+            <p class="leise">Freiwillig. Wählen Sie aus, was Sie beisteuern möchten – gern auch mehreres.</p>
+            <p id="optionen-hinweis" class="augenzwinkern" hidden></p>
+            <div id="kategorien"></div>
+          </div>
+        </section>
+
+        <section class="schritt" data-schritt="4" aria-labelledby="s4-titel" hidden>
+          <h2 id="s4-titel" tabindex="-1">Zusammenfassung</h2>
+          <p class="leise">Bitte prüfen Sie Ihre Angaben.</p>
+          <dl id="zusammenfassung" class="zusammenfassung"></dl>
+          <p class="datenschutz">Ihre Angaben dienen nur der Organisation dieses Abends und werden nicht veröffentlicht.</p>
+          <p id="hinweis-freischaltung" class="hinweis" hidden>Die Anmeldung ist noch nicht freigeschaltet.</p>
+          <div id="meldung-senden" class="meldung-fehler" role="alert" hidden></div>
+        </section>
+
+        <div class="koeder" aria-hidden="true">
+          <label for="website">Website</label>
+          <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="navigation">
+          <button type="button" id="knopf-zurueck" class="knopf knopf-neben" hidden>Zurück</button>
+          <button type="submit" id="knopf-weiter" class="knopf knopf-haupt">Weiter</button>
+        </div>
+      </form>
+
+      <section id="zustand-erfolg" class="zustand" hidden>
+        <h2 id="erfolg-titel" tabindex="-1">Vielen Dank für Ihre Anmeldung</h2>
+        <p id="erfolg-text"></p>
+        <dl class="eckdaten eckdaten-erfolg">
+          <div class="eckdatum">
+            <dt>Termin</dt>
+            <dd id="erfolg-termin"></dd>
+          </div>
+          <div class="eckdatum">
+            <dt>Ort</dt>
+            <dd id="erfolg-ort"></dd>
+          </div>
+        </dl>
+        <div id="erfolg-mitbringsel" hidden>
+          <h3>Sie bringen mit</h3>
+          <ul id="erfolg-liste" class="liste"></ul>
+        </div>
+        <p id="erfolg-kalender-zeile" hidden><button type="button" id="knopf-kalender" class="knopf knopf-neben">Termin in den Kalender</button></p>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

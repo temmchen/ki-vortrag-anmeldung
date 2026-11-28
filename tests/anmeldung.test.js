@@ -136,8 +136,8 @@ test('Bereinigung: NFC, Steuerzeichen, Zeilenumbruch nur in der Frage', () => {
   assert.equal(logik.bereinigen('  a   b \t c  '), 'a b c');
   // Vertrag: Tabulator und Zeilenumbruch werden zu EINEM Leerzeichen, nicht entfernt
   assert.equal(logik.bereinigen('Zeile 1\nZeile 2'), 'Zeile 1 Zeile 2');
-  assert.equal(logik.bereinigen('Jean\tClaude'), 'Jean Claude');
-  assert.equal(logik.bereinigen('Jean \t\r\n Claude'), 'Jean Claude');
+  assert.equal(logik.bereinigen('Jean\tPierre'), 'Jean Pierre');
+  assert.equal(logik.bereinigen('Jean \t\r\n Pierre'), 'Jean Pierre');
   // nur in der Frage bleibt \n; \r\n und \r werden zu \n; übrige Steuerzeichen entfernt
   assert.equal(logik.bereinigen('  Zeile  1 \r\n  Zeile\u00002  ', true), 'Zeile 1 \n Zeile2');
   assert.equal(logik.bereinigen('a\rb\r\nc\td', true), 'a\nb\nc d');

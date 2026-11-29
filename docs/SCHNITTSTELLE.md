@@ -195,3 +195,18 @@ Der Worker bereinigt die Einsendung, entfernt `website`, ergänzt `id` und `eing
 - Abschnitte: 1 Gesamtübersicht (Name, Vortrag, Käseabend) mit Summen · 2 Nur Vortrag · 3 Käseabend: Mitbringsel
   nach Kategorie und Eintrag (wer bringt was, mit Anzahl) · 4 Eingereichte Fragen (mit Namen).
 - Alle Eingaben werden für LaTeX maskiert. Ohne Antworten entsteht ein gültiger Bericht mit „Noch keine Anmeldungen“.
+
+## 7. Kurzstatistik: `GET /mitbringen`
+
+Öffentlich, mit CORS für dieselbe Herkunft wie `/submit`. Das Formular zeigt damit im Schritt Käseabend,
+was die anderen Gäste schon mitbringen, damit man sich spontan für etwas anderes entscheiden kann.
+Die Antwort enthält **nur Zahlen** – keine Namen, Fragen oder freien Texte:
+
+```json
+{ "ok": true, "schema_version": 1, "stand": "2026-12-01T10:00:00Z", "gaeste": 7,
+  "kategorien": { "Wein": { "personen": 5, "auswahl": { "Rotwein": 3 }, "sonstiges": 0 } } }
+```
+
+`gaeste` = Anmeldungen mit Käseabend; `personen` = davon mit etwas aus der Kategorie (Prozent im Formular);
+`sonstiges` = Anzahl freier Angaben (ohne Text). Der Worker hält das Ergebnis 60 s vor und bremst je IP
+(120 Abrufe in 10 Minuten). Fällt der Abruf aus, blendet das Formular die Übersicht einfach aus.

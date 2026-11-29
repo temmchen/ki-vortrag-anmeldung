@@ -456,7 +456,46 @@
     return (s || 'termin').slice(0, 40) + '.ics';
   }
 
+  /** Adresse der Kurzstatistik: aus …/submit wird …/mitbringen; sonst ''. */
+  function tischUrl(submitUrl) {
+    if (typeof submitUrl !== 'string' || !/\/submit\/?$/.test(submitUrl.trim())) return '';
+    return submitUrl.trim().replace(/\/submit\/?$/, '/mitbringen');
+  }
+
+  function zahl(w) {
+    return typeof w === 'number' && isFinite(w) && w >= 0 ? Math.floor(w) : 0;
+  }
+
+  /**
+   * Bereitet die Kurzstatistik des Workers für die Anzeige auf – nur Kategorien und Auswahlen,
+   * die das Formular kennt. Ergebnis { gaeste, kategorien: [{ titel, personen, prozent,
+   * auswahl: { <Option>: Anzahl }, sonstiges }] } oder null bei unbrauchbaren Daten.
+   */
+  function tischAnsicht(optionen, daten) {
+    if (!daten || typeof daten !== 'object' || daten.ok !== true || !optionen || !Array.isArray(optionen.kategorien)) return null;
+    const gaeste = zahl(daten.gaeste);
+    const roh = daten.kategorien && typeof daten.kategorien === 'object' ? daten.kategorien : {};
+    const kategorien = optionen.kategorien.map((kat) => {
+      const k = Object.prototype.hasOwnProperty.call(roh, kat.titel) && roh[kat.titel] && typeof roh[kat.titel] === 'object' ? roh[kat.titel] : {};
+      const personen = Math.min(zahl(k.personen), gaeste);
+      const auswahl = {};
+      kat.optionen.forEach((o) => {
+        const a = k.auswahl && typeof k.auswahl === 'object' && Object.prototype.hasOwnProperty.call(k.auswahl, o) ? zahl(k.auswahl[o]) : 0;
+        auswahl[o] = a;
+      });
+      return {
+        titel: kat.titel,
+        personen: personen,
+        prozent: gaeste > 0 ? Math.round(personen * 100 / gaeste) : 0,
+        auswahl: auswahl,
+        sonstiges: zahl(k.sonstiges)
+      };
+    });
+    return { gaeste: gaeste, kategorien: kategorien };
+  }
+
   const logik = {
+    tischUrl, tischAnsicht,
     ZEITZONE, GRENZEN, ALLGEMEINER_FEHLER, NICHT_FREIGESCHALTET,
     zeichen, bereinigen, pruefeKonfiguration, normalisiereOptionen,
     baueEinsendung, pruefeZustand, pruefeEinsendung,
@@ -570,7 +609,7 @@
         kat.optionen.forEach((opt, j) => {
           chips.appendChild(el('label', { klasse: 'chip' }, [
             el('input', { type: 'checkbox', id: 'kat-' + i + '-opt-' + j, name: 'kat-' + i, value: opt, 'data-feld': 'auswahl:' + i }),
-            el('span', { text: opt })
+            el('span', {}, [opt, el('b', { klasse: 'zaehler', id: 'kat-' + i + '-opt-' + j + '-zahl', hidden: true })])
           ]));
         });
         fs.appendChild(chips);
@@ -585,6 +624,58 @@
         }
         ziel.appendChild(fs);
       });
+    }
+
+    /* Kurzstatistik: was die anderen Gäste schon mitbringen (nur Zahlen, ohne Namen) */
+
+    let tischGeladen = 0;
+
+    async function ladeTisch() {
+      const url = tischUrl(submitUrl);
+      if (!url || Date.now() - tischGeladen < 30000) return;
+      tischGeladen = Date.now();
+      let ansicht = null;
+      try {
+        const antwort = await fetch(url, { cache: 'no-store' });
+        if (antwort.ok) ansicht = tischAnsicht(optionen, await antwort.json());
+      } catch (e) {
+        ansicht = null;
+      }
+      if (!ansicht) { $('tisch').hidden = true; tischGeladen = 0; return; }
+      zeigeTisch(ansicht);
+    }
+
+    function zeigeTisch(ansicht) {
+      const g = ansicht.gaeste;
+      $('tisch-stand').textContent = g === 0
+        ? 'Noch hat sich niemand für den Käseabend angemeldet – Sie haben freie Wahl.'
+        : (g === 1 ? '1 Gast' : g + ' Gäste') + ' beim Käseabend angemeldet. So viel Prozent bringen schon etwas aus der Kategorie mit:';
+      const liste = $('tisch-balken');
+      liste.replaceChildren();
+      liste.hidden = g === 0;
+      ansicht.kategorien.forEach((k, i) => {
+        const top = Object.keys(k.auswahl).filter((o) => k.auswahl[o] > 0)
+          .sort((a, b) => k.auswahl[b] - k.auswahl[a]).slice(0, 3)
+          .map((o) => o + ' ' + k.auswahl[o] + '×');
+        if (k.sonstiges > 0) top.push('Sonstiges ' + k.sonstiges + '×');
+        const balken = el('span', { klasse: 'balken' }, [el('i', {})]);
+        balken.firstChild.style.width = k.prozent + '%';
+        liste.appendChild(el('li', { klasse: k.prozent < 25 ? 'gesucht' : '' }, [
+          el('span', { klasse: 'name', text: k.titel }),
+          balken,
+          el('span', { klasse: 'prozent', text: k.prozent + ' %' }),
+          el('span', { klasse: 'details', text: top.length ? top.join(' · ') : 'noch nichts – gern gesehen!' })
+        ]));
+        Object.keys(k.auswahl).forEach((o) => {
+          const j = optionen.kategorien[i].optionen.indexOf(o);
+          const z = $('kat-' + i + '-opt-' + j + '-zahl');
+          if (!z) return;
+          z.textContent = k.auswahl[o] + '×';
+          z.hidden = k.auswahl[o] === 0;
+          z.setAttribute('aria-label', 'schon ' + k.auswahl[o] + '-mal gewählt');
+        });
+      });
+      $('tisch').hidden = false;
     }
 
     /* Formularzustand */
@@ -684,6 +775,7 @@
     function aktualisiereAbhaengige() {
       $('block-frage').hidden = radioWert('vortrag') !== true;
       $('block-mitbringsel').hidden = radioWert('kaeseabend') !== true;
+      if (radioWert('kaeseabend') === true) ladeTisch();
     }
 
     function aktualisiereZaehler() {

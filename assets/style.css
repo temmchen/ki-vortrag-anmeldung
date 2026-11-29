@@ -672,3 +672,53 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Kurzstatistik „Was schon auf dem Tisch steht“ (nur Zahlen, ohne Namen) */
+.tisch {
+  margin: 0.75rem 0 1.25rem;
+  padding: 1rem 1.1rem 0.85rem;
+  border: 1.5px solid var(--akzent);
+  border-radius: var(--radius);
+  background: var(--akzent-sanft);
+}
+.tisch h4 { margin: 0 0 0.25rem; font-size: 1.05rem; color: var(--akzent-text); }
+.tisch p { margin: 0.2rem 0 0.6rem; }
+.tisch ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.tisch li {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) 1fr 3.2rem;
+  grid-template-areas: "name balken prozent" "details details details";
+  align-items: center;
+  column-gap: 0.6rem;
+  row-gap: 0.1rem;
+}
+.tisch .name { grid-area: name; font-weight: 600; }
+.tisch .balken { grid-area: balken; height: 0.8rem; border-radius: 999px; background: var(--karte); border: 1px solid var(--rand); overflow: hidden; }
+.tisch .balken i { display: block; height: 100%; border-radius: 999px; background: var(--akzent); transition: width 0.6s ease; }
+.tisch .prozent { grid-area: prozent; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.tisch .details { grid-area: details; font-size: 0.85rem; color: var(--text-leise); min-width: 0; }
+.tisch li.gesucht .name::after {
+  content: "gesucht";
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--akzent);
+  color: var(--auf-akzent);
+  vertical-align: 0.1em;
+}
+.tisch .tisch-fuss { margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--text-leise); }
+.chip .zaehler {
+  margin-left: 0.1rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--akzent-sanft);
+  color: var(--akzent-text);
+}
+@media (max-width: 420px) {
+  .tisch li { grid-template-columns: minmax(4.5rem, auto) 1fr 2.9rem; }
+}
+@media (prefers-reduced-motion: reduce) { .tisch .balken i { transition: none; } }

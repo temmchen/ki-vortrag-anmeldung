@@ -434,3 +434,33 @@ test('KI-Bühne: Netz ist reproduzierbar, gültig und zusammenhängend genug', (
     assert.deepEqual(ki.baueNetz(b, h, 5).kanten, netz.kanten, 'gleiche Saat, gleiches Netz');
   }
 });
+
+test('Kurzstatistik: Adresse und Aufbereitung (nur bekannte Kategorien und Auswahlen)', () => {
+  assert.equal(logik.tischUrl('https://w.example/submit'), 'https://w.example/mitbringen');
+  assert.equal(logik.tischUrl('https://w.example/submit/'), 'https://w.example/mitbringen');
+  assert.equal(logik.tischUrl('https://w.example/anders'), '');
+  assert.equal(logik.tischUrl(''), '');
+  assert.equal(logik.tischAnsicht(optionen, null), null);
+  assert.equal(logik.tischAnsicht(optionen, { ok: false }), null);
+
+  const a = logik.tischAnsicht(optionen, {
+    ok: true, gaeste: 4,
+    kategorien: {
+      Wein: { personen: 2, auswahl: { Rotwein: 2, Erfunden: 9 }, sonstiges: 1 },
+      Fremd: { personen: 3, auswahl: { X: 1 }, sonstiges: 0 },
+      Brot: { personen: 99, auswahl: {}, sonstiges: 0 }
+    }
+  });
+  assert.equal(a.gaeste, 4);
+  assert.deepEqual(a.kategorien.map((k) => k.titel), optionen.kategorien.map((k) => k.titel));
+  const wein = a.kategorien.find((k) => k.titel === 'Wein');
+  assert.equal(wein.prozent, 50);
+  assert.equal(wein.auswahl.Rotwein, 2);
+  assert.ok(!('Erfunden' in wein.auswahl));
+  assert.equal(wein.sonstiges, 1);
+  assert.equal(a.kategorien.find((k) => k.titel === 'Brot').prozent, 100, 'nie über 100 %');
+  assert.equal(a.kategorien.find((k) => k.titel === 'Käse').prozent, 0);
+
+  const leer = logik.tischAnsicht(optionen, { ok: true, gaeste: 0, kategorien: {} });
+  assert.ok(leer.kategorien.every((k) => k.prozent === 0));
+});

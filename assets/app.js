@@ -403,13 +403,24 @@
   }
 
   /**
-   * Käsebühne (Illustration Käsetafel): sichtbar in Schritt 3 des Formulars und auf der Dankesseite,
+   * Käsebühne (Foto Käsetafel): sichtbar in Schritt 3 des Formulars und auf der Dankesseite,
    * wenn die Person zum Käseabend bleibt. ansicht = 'formular' | 'erfolg' | sonstiger Zustand.
    */
   function kaesebuehne(ansicht, schritt, kaeseabend) {
     if (ansicht === 'formular') return schritt === 3;
     if (ansicht === 'erfolg') return kaeseabend === true;
     return false;
+  }
+
+  /**
+   * Hintergrundbühne je Ansicht: 'kaese' (Foto, Schritt 3 und Dankesseite mit Käseabend),
+   * 'ki' (Animation neuronales Netz, alle übrigen Schritte und Zustände) oder 'keine'
+   * (Dankesseite ohne Käseabend).
+   */
+  function buehne(ansicht, schritt, kaeseabend) {
+    if (kaesebuehne(ansicht, schritt, kaeseabend)) return 'kaese';
+    if (ansicht === 'erfolg') return 'keine';
+    return 'ki';
   }
 
   function dateiname(titel) {
@@ -426,7 +437,7 @@
     baueEinsendung, pruefeZustand, pruefeEinsendung,
     ortsdatum, anmeldungGeschlossen, ermittleSubmitUrl,
     formatiereDatum, formatiereUhrzeit, terminText, ortText, fristText,
-    werteAntwortAus, feldZiel, erzeugeIcs, dateiname, kaesebuehne
+    werteAntwortAus, feldZiel, erzeugeIcs, dateiname, kaesebuehne, buehne
   };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -477,12 +488,13 @@
 
     function zeigeZustand(name) {
       Object.keys(ui).forEach((k) => { ui[k].hidden = k !== name; });
-      if (name !== 'formular') setzeBuehne(kaesebuehne(name));
+      if (name !== 'formular') setzeBuehne(buehne(name));
     }
 
-    /* Klasse am <body> schaltet die Illustration Käsetafel (style.css: .buehne-kaese) */
-    function setzeBuehne(an) {
-      document.body.classList.toggle('buehne-kaese', an);
+    /* Klassen am <body> schalten die Bühnen (style.css: .buehne-kaese, .buehne-ki; buehne-ki.js) */
+    function setzeBuehne(art) {
+      document.body.classList.toggle('buehne-kaese', art === 'kaese');
+      document.body.classList.toggle('buehne-ki', art === 'ki');
     }
 
     function fokussiere(element) {
@@ -683,7 +695,7 @@
         else li.removeAttribute('aria-current');
       });
       knopfZurueck.hidden = n === 1;
-      setzeBuehne(kaesebuehne('formular', n));
+      setzeBuehne(buehne('formular', n));
       knopfWeiter.textContent = n < SCHRITTE ? 'Weiter' : 'Anmeldung absenden';
       if (n === SCHRITTE) baueZusammenfassung();
       if (n !== SCHRITTE) zeigeMeldung('');
@@ -850,7 +862,7 @@
       $('erfolg-mitbringsel').hidden = !e.kaeseabend || !e.mitbringsel.length;
       $('erfolg-kalender-zeile').hidden = !(e.vortrag || e.kaeseabend);
       zeigeZustand('erfolg');
-      setzeBuehne(kaesebuehne('erfolg', 0, e.kaeseabend));
+      setzeBuehne(buehne('erfolg', 0, e.kaeseabend));
       fokussiere($('erfolg-titel'));
     }
 

@@ -439,23 +439,39 @@ input[type="text"]:focus, textarea:focus {
   .knopf-haupt { margin-left: 0; }
 }
 
-/* Käsebühne: Illustration Käsetafel in Schritt 3 und auf der Dankesseite (Klasse am <body> aus app.js) */
+/* Bühnen (Klassen am <body> aus app.js):
+   Käsebühne = Foto Käsetafel in Schritt 3 und auf der Dankesseite,
+   KI-Bühne = Animation neuronales Netz (assets/buehne-ki.js) in allen übrigen Schritten.
+   Am Handy als Band über den Fragen, ab 900 px als Seitenhintergrund hinter der deckenden Karte. */
+
+:root {
+  /* Statischer Verlauf der KI-Bühne: Untergrund der Animation und Ersatz ohne JavaScript */
+  --ki-verlauf:
+    radial-gradient(ellipse 55% 65% at 80% 38%, rgba(118, 72, 255, 0.34), rgba(118, 72, 255, 0) 70%),
+    radial-gradient(ellipse 45% 55% at 12% 88%, rgba(0, 196, 255, 0.2), rgba(0, 196, 255, 0) 70%),
+    radial-gradient(ellipse 35% 40% at 94% 96%, rgba(255, 64, 196, 0.16), rgba(255, 64, 196, 0) 70%),
+    linear-gradient(160deg, #05071a 0%, #0a0d2e 48%, #170a36 100%);
+}
 
 .bildband {
   --bildband-rand: 1.25rem;
   position: relative;
   height: 200px;
   margin: 0 calc(-1 * var(--bildband-rand)) 1.5rem;
-  background: #0c0709 url("kaesetafel.svg") 80% 86% / 200% auto no-repeat;
+  background: #140c06 url("kaese-foto-klein.jpg") 42% 48% / cover no-repeat;
   border-bottom: 1px solid rgba(217, 179, 106, 0.55);
   overflow: hidden;
 }
 
-/* Weicher Rand innen, damit das Bild ruhig in der Karte sitzt; Text steht nie auf dem Bild */
+/* Warmer, dunkler Rand: das Bild sitzt ruhig in der Karte; Text steht nie auf dem Bild */
 .bildband::after {
   content: "";
   position: absolute;
   inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 95% at 45% 48%, rgba(16, 8, 2, 0) 55%, rgba(16, 8, 2, 0.55) 100%),
+    linear-gradient(180deg, rgba(24, 12, 3, 0.18) 0%, rgba(24, 12, 3, 0) 35%, rgba(14, 7, 2, 0.4) 100%);
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
 }
 
@@ -465,17 +481,53 @@ input[type="text"]:focus, textarea:focus {
 
 .buehne-kaese .bildband { animation: bildband-ein 0.6s ease both; }
 
+/* Band der KI-Bühne (nur unter 900 px) */
+.bildband-ki {
+  display: none;
+  background: var(--ki-verlauf);
+  border-bottom-color: rgba(96, 206, 255, 0.45);
+}
+.bildband-ki::after {
+  background: linear-gradient(180deg, rgba(3, 4, 14, 0) 60%, rgba(3, 4, 14, 0.35) 100%);
+  box-shadow: inset 0 0 36px rgba(2, 3, 12, 0.6);
+}
+.buehne-ki .bildband-ki { display: block; animation: bildband-ein 0.6s ease both; }
+
+/* Zeichenfläche der Animation; erscheint weich, sobald das erste Bild steht */
+.ki-leinwand {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.ki-leinwand.bereit { opacity: 1; }
+
+.ki-hintergrund { display: none; }
+
 @keyframes bildband-ein {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
 @media (min-width: 640px) {
-  .bildband { --bildband-rand: 2.75rem; height: 240px; background-size: 135% auto; background-position: 85% 90%; }
+  .bildband { --bildband-rand: 2.75rem; height: 240px; }
+  .bildband:not(.bildband-ki) {
+    background-image: url("kaese-foto-klein.jpg");
+    background-image: -webkit-image-set(url("kaese-foto-klein.jpg") 1x, url("kaese-foto.jpg") 2x);
+    background-image: image-set(url("kaese-foto-klein.jpg") 1x, url("kaese-foto.jpg") 2x);
+  }
 }
 
-/* Ab 900 px zusätzlich als Seitenhintergrund mit dunklem Schleier; die Karte bleibt deckend */
+/* Ab 900 px als Seitenhintergrund mit dunklem, warmem Schleier; die Karte bleibt deckend.
+   Beide Bühnen liegen übereinander und blenden über die Deckkraft weich ineinander. */
 @media (min-width: 900px) {
+  body { transition: background-color 0.6s ease; }
+  body.buehne-ki, body.buehne-kaese { background-color: #0a0911; }
+
   body::before {
     content: "";
     position: fixed;
@@ -483,13 +535,33 @@ input[type="text"]:focus, textarea:focus {
     z-index: -1;
     pointer-events: none;
     background:
-      linear-gradient(100deg, rgba(10, 6, 8, 0.82) 0%, rgba(10, 6, 8, 0.6) 45%, rgba(10, 6, 8, 0.38) 100%),
-      #0c0709 url("kaesetafel.svg") 70% 62% / cover no-repeat;
+      radial-gradient(ellipse 70% 80% at 50% 55%, rgba(14, 7, 2, 0.35) 0%, rgba(10, 5, 2, 0.88) 100%),
+      linear-gradient(180deg, rgba(10, 5, 2, 0.45) 0%, rgba(10, 5, 2, 0.15) 45%, rgba(10, 5, 2, 0.6) 100%),
+      #140c06 url("kaese-foto.jpg") 46% 56% / cover no-repeat;
     opacity: 0;
     transition: opacity 0.6s ease;
   }
   body.buehne-kaese::before { opacity: 1; }
   body.buehne-kaese .karte { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 60px rgba(0, 0, 0, 0.55); }
+
+  .ki-hintergrund {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--ki-verlauf);
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  body.buehne-ki .ki-hintergrund { opacity: 1; }
+  body.buehne-ki .bildband-ki { display: none; }
+  body.buehne-ki .karte {
+    box-shadow:
+      0 0 0 1px rgba(110, 200, 255, 0.14),
+      0 24px 70px rgba(0, 0, 0, 0.6),
+      0 0 140px rgba(96, 80, 255, 0.14);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

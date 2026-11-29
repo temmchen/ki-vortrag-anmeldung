@@ -10,8 +10,10 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <script src="assets/app.js" defer></script>
+  <script src="assets/buehne-ki.js" defer></script>
 </head>
-<body>
+<body class="buehne-ki">
+  <div class="ki-hintergrund" aria-hidden="true"></div>
   <main class="seite">
     <article class="karte">
       <header class="kopf">
@@ -64,6 +66,8 @@
             <li data-schritt="4"><span class="fortschritt-name">Übersicht</span></li>
           </ol>
         </div>
+
+        <div class="bildband bildband-ki" aria-hidden="true"></div>
 
         <section class="schritt" data-schritt="1" aria-labelledby="s1-titel">
           <h2 id="s1-titel" tabindex="-1">Ihr Name</h2>

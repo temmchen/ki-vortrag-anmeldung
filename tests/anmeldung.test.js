@@ -222,7 +222,7 @@ test('Kalenderdatei ohne Namen, Ortszeit Luxemburg', () => {
 });
 
 test('Öffentliche Dateien: kein HTML aus Texten, kein Browserspeicher, keine Personennamen', () => {
-  const dateien = ['assets/app.js', 'index.html'].map((d) => fs.readFileSync(path.join(WURZEL, d), 'utf8'));
+  const dateien = ['assets/app.js', 'assets/buehne-ki.js', 'index.html'].map((d) => fs.readFileSync(path.join(WURZEL, d), 'utf8'));
   for (const text of dateien) {
     assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|\beval\(/);
   }
@@ -236,7 +236,94 @@ test('Käsebühne nur in Schritt 3 und auf der Dankesseite mit Käseabend', () =
   assert.equal(logik.kaesebuehne('erfolg', 0, true), true);
   assert.equal(logik.kaesebuehne('erfolg', 0, false), false);
   for (const z of ['laden', 'ladefehler', 'geschlossen']) assert.equal(logik.kaesebuehne(z, 3, true), false);
-  const svg = fs.readFileSync(path.join(WURZEL, 'assets', 'kaesetafel.svg'), 'utf8');
-  assert.doesNotMatch(svg, /<script|<image|<text|<foreignObject|https?:\/\/(?!www\.w3\.org\/)|generator/i);
-  assert.ok(Buffer.byteLength(svg) < 60 * 1024, 'kaesetafel.svg zu groß');
+});
+
+test('Bühne je Ansicht: Käse in Schritt 3 und auf der Dankesseite mit Käseabend, sonst KI', () => {
+  assert.equal(logik.buehne('formular', 1), 'ki');
+  assert.equal(logik.buehne('formular', 2), 'ki');
+  assert.equal(logik.buehne('formular', 3), 'kaese');
+  assert.equal(logik.buehne('formular', 4), 'ki');
+  assert.equal(logik.buehne('erfolg', 0, true), 'kaese');
+  assert.equal(logik.buehne('erfolg', 0, false), 'keine');
+  for (const z of ['laden', 'ladefehler', 'geschlossen']) assert.equal(logik.buehne(z), 'ki');
+});
+
+test('Käsebühne zeigt das Foto, klein am Handy, groß ab 900 px; die Zeichnung wird nicht mehr geladen', () => {
+  const css = fs.readFileSync(path.join(WURZEL, 'assets', 'style.css'), 'utf8');
+  assert.doesNotMatch(css, /kaesetafel\.svg/);
+  const handy = css.slice(0, css.indexOf('@media (min-width: 640px)', css.indexOf('.bildband {')));
+  assert.match(handy, /\.bildband \{[^}]*url\("kaese-foto-klein\.jpg"\)/);
+  const gross = css.slice(css.indexOf('@media (min-width: 900px)', css.indexOf('.bildband {')));
+  assert.match(gross, /url\("kaese-foto\.jpg"\)/);
+  for (const [datei, grenze] of [['kaese-foto-klein.jpg', 120], ['kaese-foto.jpg', 300]]) {
+    const groesse = fs.statSync(path.join(WURZEL, 'assets', datei)).size;
+    assert.ok(groesse > 0 && groesse < grenze * 1024, datei + ' fehlt oder ist zu groß');
+  }
+  assert.ok(fs.existsSync(path.join(WURZEL, 'assets', 'kaesetafel.svg')), 'kaesetafel.svg bleibt im Repo');
+  const readme = fs.readFileSync(path.join(WURZEL, 'README.md'), 'utf8');
+  assert.match(readme, /## Bildnachweis[\s\S]*unsplash\.com\/photos\/a-table-topped-with-different-types-of-cheese-To4qNTlmjWw/);
+});
+
+test('KI-Bühne: Einbindung über eigene Datei, strenge CSP unverändert, Wirte vorhanden', () => {
+  const html = fs.readFileSync(path.join(WURZEL, 'index.html'), 'utf8');
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /img-src 'self' data:/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|script-src|style-src/);
+  assert.match(html, /<script src="assets\/buehne-ki\.js" defer><\/script>/);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/, 'kein Inline-Skript');
+  assert.match(html, /<body class="buehne-ki">/);
+  assert.match(html, /class="ki-hintergrund" aria-hidden="true"/);
+  assert.match(html, /class="bildband bildband-ki" aria-hidden="true"/);
+  const js = fs.readFileSync(path.join(WURZEL, 'assets', 'buehne-ki.js'), 'utf8');
+  assert.doesNotMatch(js, /https?:\/\/|innerHTML|import\s*\(|\beval\(|localStorage|sessionStorage|fetch\(/);
+  assert.match(js, /prefers-reduced-motion: reduce/);
+  assert.match(js, /visibilitychange/);
+  const css = fs.readFileSync(path.join(WURZEL, 'assets', 'style.css'), 'utf8');
+  assert.match(css, /\.ki-leinwand \{[^}]*pointer-events: none/);
+  assert.match(css, /--ki-verlauf:/);
+});
+
+test('KI-Bühne: Rechenfunktionen (Pixelverhältnis, Bildrate, Knotenzahl, Kern)', () => {
+  const ki = require(path.join(WURZEL, 'assets', 'buehne-ki.js'));
+  assert.equal(ki.pixelVerhaeltnis(3), 2);
+  assert.equal(ki.pixelVerhaeltnis(1.5), 1.5);
+  assert.equal(ki.pixelVerhaeltnis(undefined), 1);
+  assert.equal(ki.pixelVerhaeltnis(0.5), 1);
+  assert.equal(ki.bildrate(390), 30);
+  assert.equal(ki.bildrate(899), 30);
+  assert.equal(ki.bildrate(900), 60);
+  assert.equal(ki.knotenZahl(0, 200), 0);
+  assert.ok(ki.knotenZahl(390, 200) <= 34, 'am Handy sparsam');
+  assert.ok(ki.knotenZahl(320, 200) >= 16);
+  assert.ok(ki.knotenZahl(1280, 800) > ki.knotenZahl(390, 200));
+  assert.ok(ki.knotenZahl(5120, 2880) <= 110, 'Obergrenze am großen Bildschirm');
+  assert.ok(ki.impulsGrenze(390) < ki.impulsGrenze(1280));
+  /* Kern ab 900 px rechts neben der zentrierten Karte (42rem = 672 px) */
+  for (const b of [900, 1280, 1920]) {
+    const k = ki.kernLage(b, 800);
+    assert.ok(k.x > b / 2 + 336 && k.x < b, 'Kern bei ' + b + ' px nicht neben der Karte');
+  }
+});
+
+test('KI-Bühne: Netz ist reproduzierbar, gültig und zusammenhängend genug', () => {
+  const ki = require(path.join(WURZEL, 'assets', 'buehne-ki.js'));
+  for (const [b, h] of [[390, 200], [700, 240], [1280, 800], [1920, 1080]]) {
+    const netz = ki.baueNetz(b, h, 5);
+    const n = netz.knoten.length;
+    assert.ok(Math.abs(n - 1 - ki.knotenZahl(b, h)) <= 2, b + ': Knotenzahl weicht ab');
+    assert.equal(netz.knoten[netz.kern].kern, true);
+    assert.ok(netz.nachbarn[netz.kern].length >= 4, 'Kern braucht Leitungen');
+    const schluessel = new Set();
+    for (const [a, c] of netz.kanten) {
+      assert.ok(a >= 0 && c < n && a < c, 'ungültige Kante');
+      assert.ok(!schluessel.has(a + ':' + c), 'doppelte Kante');
+      schluessel.add(a + ':' + c);
+    }
+    netz.nachbarn.forEach((liste, i) => assert.ok(liste.length >= 1, 'Knoten ' + i + ' ohne Verbindung'));
+    for (const k of netz.knoten) {
+      assert.ok(k.bx > -b * 0.1 && k.bx < b * 1.1 && k.by > -h * 0.1 && k.by < h * 1.1, 'Knoten außerhalb');
+    }
+    assert.deepEqual(ki.baueNetz(b, h, 5).kanten, netz.kanten, 'gleiche Saat, gleiches Netz');
+  }
 });

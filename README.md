@@ -30,7 +30,7 @@ Die Schema-Prüfung braucht Python mit dem Paket `jsonschema`.
 ## Aufbau
 
 - `index.html`: Formular
-- `assets/`: Stylesheet und Skripte
+- `assets/`: Stylesheet, Skripte (`app.js` Formular, `buehne-ki.js` Hintergrund-Animation) und Bilder
 - `config/event.json`: Veranstaltungsdaten
 - `data/options.json`: Auswahllisten
 - `schema/`: Datenformate
@@ -41,3 +41,8 @@ Die Schema-Prüfung braucht Python mit dem Paket `jsonschema`.
 
 Dieses Repo enthält keine Zugangsdaten und keine Anmeldungen. Die Antworten werden von einem getrennten Dienst
 entgegengenommen und nicht veröffentlicht.
+
+## Bildnachweis
+
+Foto der Käsetafel (`assets/kaese-foto.jpg`, `assets/kaese-foto-klein.jpg`): olimpia campean auf Unsplash,
+Unsplash-Lizenz – https://unsplash.com/photos/a-table-topped-with-different-types-of-cheese-To4qNTlmjWw

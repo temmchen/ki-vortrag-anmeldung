@@ -413,14 +413,12 @@
   }
 
   /**
-   * Hintergrundbühne je Ansicht: 'kaese' (Foto, Schritt 3 und Dankesseite mit Käseabend),
-   * 'ki' (Animation neuronales Netz, alle übrigen Schritte und Zustände) oder 'keine'
-   * (Dankesseite ohne Käseabend).
+   * Hintergrundbühne je Ansicht: 'kaese' (Foto, Schritt 3 und Dankesseite mit Käseabend)
+   * oder 'ki' (Animation neuronales Netz, alle übrigen Schritte und Zustände, auch die
+   * Dankesseite ohne Käseabend). Es steht also nie ein leerer Hintergrund.
    */
   function buehne(ansicht, schritt, kaeseabend) {
-    if (kaesebuehne(ansicht, schritt, kaeseabend)) return 'kaese';
-    if (ansicht === 'erfolg') return 'keine';
-    return 'ki';
+    return kaesebuehne(ansicht, schritt, kaeseabend) ? 'kaese' : 'ki';
   }
 
   function dateiname(titel) {
@@ -488,7 +486,8 @@
 
     function zeigeZustand(name) {
       Object.keys(ui).forEach((k) => { ui[k].hidden = k !== name; });
-      if (name !== 'formular') setzeBuehne(buehne(name));
+      /* Formular und Dankesseite setzen ihre Bühne selbst (Schritt bzw. Käseabend) */
+      if (name !== 'formular' && name !== 'erfolg') setzeBuehne(buehne(name));
     }
 
     /* Klassen am <body> schalten die Bühnen (style.css: .buehne-kaese, .buehne-ki; buehne-ki.js) */

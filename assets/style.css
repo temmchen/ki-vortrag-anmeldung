@@ -61,6 +61,7 @@ body {
 .seite {
   min-height: 100vh;
   padding: 16px;
+  padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -78,7 +79,10 @@ body {
 }
 
 @media (min-width: 640px) {
-  .seite { padding: 3.5rem 1.5rem; }
+  .seite {
+    padding: 3.5rem 1.5rem;
+    padding: 3.5rem max(1.5rem, env(safe-area-inset-right)) max(3.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+  }
   .karte { padding: 2.5rem 2.75rem 2.75rem; }
 }
 
@@ -146,6 +150,14 @@ h2:focus-visible { outline: 3px solid var(--fokus); outline-offset: 4px; border-
 
 .zustand { padding: 0.5rem 0; }
 
+/* Weicher Wechsel: jeder Schritt und Zustand blendet beim Erscheinen kurz ein */
+.schritt, .zustand { animation: schritt-ein 0.32s ease-out both; }
+
+@keyframes schritt-ein {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* Fortschritt */
 
 .fortschritt { margin-bottom: 1.5rem; }
@@ -209,6 +221,13 @@ input[type="text"], textarea {
 }
 
 textarea { resize: vertical; min-height: 8rem; }
+
+input[type="text"], textarea { font-size: max(16px, 1.0625rem); }
+
+button, .wahl, .chip, input, textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 
 input[type="text"]:focus, textarea:focus {
   outline: none;
@@ -434,15 +453,13 @@ input[type="text"]:focus, textarea:focus {
   border-color: var(--rand);
 }
 
-@media (max-width: 359px) {
-  .navigation .knopf { flex: 1 1 100%; }
-  .knopf-haupt { margin-left: 0; }
-}
 
 /* Bühnen (Klassen am <body> aus app.js):
-   Käsebühne = Foto Käsetafel in Schritt 3 und auf der Dankesseite,
-   KI-Bühne = Animation neuronales Netz (assets/buehne-ki.js) in allen übrigen Schritten.
-   Am Handy als Band über den Fragen, ab 900 px als Seitenhintergrund hinter der deckenden Karte. */
+   Käsebühne = Foto Käsetafel in Schritt 3 und auf der Dankesseite mit Käseabend,
+   KI-Bühne = Animation neuronales Netz (assets/buehne-ki.js) in allen übrigen Ansichten.
+   Beide liegen bei jeder Breite als feste, bildschirmfüllende Ebenen hinter der Karte und
+   blenden über die Deckkraft weich ineinander. Am Handy ist die Karte eine dunkle Glasfläche
+   mit freier Zone darüber, ab 900 px bleibt sie deckend. */
 
 :root {
   /* Statischer Verlauf der KI-Bühne: Untergrund der Animation und Ersatz ohne JavaScript */
@@ -451,14 +468,86 @@ input[type="text"]:focus, textarea:focus {
     radial-gradient(ellipse 45% 55% at 12% 88%, rgba(0, 196, 255, 0.2), rgba(0, 196, 255, 0) 70%),
     radial-gradient(ellipse 35% 40% at 94% 96%, rgba(255, 64, 196, 0.16), rgba(255, 64, 196, 0) 70%),
     linear-gradient(160deg, #05071a 0%, #0a0d2e 48%, #170a36 100%);
+  /* Hochformat: Lichtwolke oben in der freien Zone, wo auch der Kern der Animation sitzt */
+  --ki-verlauf-hoch:
+    radial-gradient(ellipse 80% 22% at 70% 7%, rgba(118, 72, 255, 0.4), rgba(118, 72, 255, 0) 70%),
+    radial-gradient(ellipse 60% 30% at 10% 85%, rgba(0, 196, 255, 0.16), rgba(0, 196, 255, 0) 70%),
+    radial-gradient(ellipse 50% 25% at 95% 98%, rgba(255, 64, 196, 0.14), rgba(255, 64, 196, 0) 70%),
+    linear-gradient(170deg, #05071a 0%, #0a0d2e 48%, #170a36 100%);
 }
 
+body { transition: background-color 0.6s ease; }
+body.buehne-ki, body.buehne-kaese { background-color: #0a0911; }
+
+/* Feste Ebenen: Höhe nach der großen Ansicht (lvh), damit beim Ein- und Ausblenden der
+   Adressleiste nichts springt; links/rechts bis in die Ränder um Kamera und Rundungen. */
+.ki-hintergrund,
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.ki-hintergrund { background: var(--ki-verlauf-hoch); }
+body.buehne-ki .ki-hintergrund { opacity: 1; }
+body.buehne-kaese::before { opacity: 1; }
+
+/* Käsebühne am Handy: das Querformat-Foto so beschnitten, dass Kerze und Käselaib in der
+   freien Zone über der Karte stehen; darunter ein warmer, dunkler Verlauf, der dichter wird. */
+body::before {
+  --foto-h: max(420px, 68vw);
+  background-color: #150c06;
+  background-image:
+    linear-gradient(180deg, rgba(16, 8, 2, 0.08) 0, rgba(16, 8, 2, 0.2) 110px, rgba(14, 7, 2, 0.6) 230px, rgba(12, 6, 2, 0.86) 340px, rgba(10, 5, 2, 0.93) 100%),
+    radial-gradient(ellipse 120% 40% at 40% 12%, rgba(16, 8, 2, 0) 45%, rgba(16, 8, 2, 0.55) 100%),
+    url("kaese-foto-klein.jpg");
+  background-image:
+    linear-gradient(180deg, rgba(16, 8, 2, 0.08) 0, rgba(16, 8, 2, 0.2) 110px, rgba(14, 7, 2, 0.6) 230px, rgba(12, 6, 2, 0.86) 340px, rgba(10, 5, 2, 0.93) 100%),
+    radial-gradient(ellipse 120% 40% at 40% 12%, rgba(16, 8, 2, 0) 45%, rgba(16, 8, 2, 0.55) 100%),
+    -webkit-image-set(url("kaese-foto-klein.jpg") 1x, url("kaese-foto.jpg") 2x);
+  background-image:
+    linear-gradient(180deg, rgba(16, 8, 2, 0.08) 0, rgba(16, 8, 2, 0.2) 110px, rgba(14, 7, 2, 0.6) 230px, rgba(12, 6, 2, 0.86) 340px, rgba(10, 5, 2, 0.93) 100%),
+    radial-gradient(ellipse 120% 40% at 40% 12%, rgba(16, 8, 2, 0) 45%, rgba(16, 8, 2, 0.55) 100%),
+    image-set(url("kaese-foto-klein.jpg") 1x, url("kaese-foto.jpg") 2x);
+  background-size: 100% 100%, 100% 100%, auto var(--foto-h);
+  background-position: 0 0, 0 0, 34% calc(var(--foto-h) * -0.18);
+  background-repeat: no-repeat;
+}
+
+/* Zeichenfläche der Animation: Höhe setzt buehne-ki.js in Pixeln, damit eine kleinere Fläche
+   (Tastatur, Adressleiste) nur beschneidet statt das Netz neu aufzubauen */
+.ki-leinwand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.ki-leinwand.bereit { opacity: 1; }
+
+/* Fotoband in der Karte: Schritt 3 und Dankesseite mit Käseabend, randlos über die Kartenbreite.
+   Kleines Bild, Ausschnitt mit Kerze, Käselaiben, Weinglas und Trauben. */
 .bildband {
   --bildband-rand: 1.25rem;
   position: relative;
+  display: block;
   height: 200px;
   margin: 0 calc(-1 * var(--bildband-rand)) 1.5rem;
-  background: #140c06 url("kaese-foto-klein.jpg") 42% 48% / cover no-repeat;
+  /* schmal: etwas näher heran, damit Kerze, Laibe, Weinglas und Trauben das Band füllen */
+  background: #140c06 url("kaese-foto-klein.jpg") 45% 70% / 120% auto no-repeat;
   border-bottom: 1px solid rgba(217, 179, 106, 0.55);
   overflow: hidden;
 }
@@ -476,86 +565,93 @@ input[type="text"]:focus, textarea:focus {
 }
 
 .bildband-dank { display: none; }
-
 .buehne-kaese .bildband-dank { display: block; margin-top: -0.5rem; }
-
 .buehne-kaese .bildband { animation: bildband-ein 0.6s ease both; }
 
-/* Band der KI-Bühne (nur unter 900 px) */
-.bildband-ki {
-  display: none;
-  background: var(--ki-verlauf);
-  border-bottom-color: rgba(96, 206, 255, 0.45);
-}
-.bildband-ki::after {
-  background: linear-gradient(180deg, rgba(3, 4, 14, 0) 60%, rgba(3, 4, 14, 0.35) 100%);
-  box-shadow: inset 0 0 36px rgba(2, 3, 12, 0.6);
-}
-.buehne-ki .bildband-ki { display: block; animation: bildband-ein 0.6s ease both; }
-
-/* Zeichenfläche der Animation; erscheint weich, sobald das erste Bild steht */
-.ki-leinwand {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.9s ease;
-}
-.ki-leinwand.bereit { opacity: 1; }
-
-.ki-hintergrund { display: none; }
-
-@keyframes bildband-ein {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 @media (min-width: 640px) {
-  .bildband { --bildband-rand: 2.75rem; height: 240px; }
-  .bildband:not(.bildband-ki) {
+  .bildband {
+    --bildband-rand: 2.75rem;
+    height: 240px;
+    background-position: 42% 48%;
+    background-size: cover;
     background-image: url("kaese-foto-klein.jpg");
     background-image: -webkit-image-set(url("kaese-foto-klein.jpg") 1x, url("kaese-foto.jpg") 2x);
     background-image: image-set(url("kaese-foto-klein.jpg") 1x, url("kaese-foto.jpg") 2x);
   }
 }
 
-/* Ab 900 px als Seitenhintergrund mit dunklem, warmem Schleier; die Karte bleibt deckend.
-   Beide Bühnen liegen übereinander und blenden über die Deckkraft weich ineinander. */
+@keyframes bildband-ein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Handy und Tablet hochkant: Karte als dunkle Glasfläche, freie Zone darüber */
+@media (max-width: 899.98px) {
+  .seite {
+    padding-top: clamp(72px, 17vh, 156px);
+    padding-top: clamp(72px, 17svh, 156px);
+  }
+
+  /* Die Karte trägt am Handy in beiden Farbschemata die dunklen Farben */
+  .karte {
+    --karte: #1e1a16;
+    --flaeche: #26211b;
+    --text: #f2ede6;
+    --text-leise: #c4baad;
+    --rand: #4a4238;
+    --rand-stark: #8f8577;
+    --akzent: #f0b44c;
+    --akzent-sanft: #3a2d17;
+    --akzent-text: #f5c770;
+    --auf-akzent: #1b150c;
+    --fehler: #ff9a90;
+    --fehler-sanft: #3a1d1a;
+    --fokus: #f5c770;
+    color-scheme: dark;
+    color: var(--text);
+    background: rgba(20, 17, 14, 0.84);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    backdrop-filter: blur(18px) saturate(1.35);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top: 5px solid var(--akzent);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 50px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Ohne Unschärfe-Filter eine dichtere, fast deckende Fläche */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .karte { background: rgba(20, 17, 14, 0.95); }
+  }
+
+  /* Hinter der Karte nur noch eine ruhige, abgedunkelte und weichgezeichnete Fassung des Fotos;
+     scharf steht es im Band in der Karte, so wirkt es nicht doppelt */
+  body::before {
+    filter: blur(6px) brightness(0.62) saturate(0.9);
+    transform: scale(1.06);
+  }
+
+  /* Knöpfe wie in einer App: groß, mit dem Daumen erreichbar, sauber aufgeteilt */
+  /* Passen beide nicht in eine Zeile (z. B. „Anmeldung absenden“), rutscht der Hauptknopf
+     in voller Breite nach unten, nah an den Daumen */
+  .navigation { flex-wrap: wrap; gap: 0.75rem; }
+  .navigation .knopf { flex: 1 1 0; min-height: 52px; padding-left: 1rem; padding-right: 1rem; white-space: nowrap; }
+  .navigation .knopf-haupt { margin-left: 0; }
+}
+
+/* Ab 900 px: Seitenhintergrund wie gehabt, Karte deckend, Fotoband in Schritt 3 und auf der Dankesseite */
 @media (min-width: 900px) {
-  body { transition: background-color 0.6s ease; }
-  body.buehne-ki, body.buehne-kaese { background-color: #0a0911; }
+  .ki-hintergrund { background: var(--ki-verlauf); }
+
+  /* Karte mittig mit ruhigem Abstand nach oben, auch auf großen Bildschirmen */
+  .seite { padding-top: clamp(3.5rem, 8vh, 6rem); }
 
   body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
     background:
       radial-gradient(ellipse 70% 80% at 50% 55%, rgba(14, 7, 2, 0.35) 0%, rgba(10, 5, 2, 0.88) 100%),
       linear-gradient(180deg, rgba(10, 5, 2, 0.45) 0%, rgba(10, 5, 2, 0.15) 45%, rgba(10, 5, 2, 0.6) 100%),
       #140c06 url("kaese-foto.jpg") 46% 56% / cover no-repeat;
-    opacity: 0;
-    transition: opacity 0.6s ease;
   }
-  body.buehne-kaese::before { opacity: 1; }
-  body.buehne-kaese .karte { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 60px rgba(0, 0, 0, 0.55); }
 
-  .ki-hintergrund {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--ki-verlauf);
-    opacity: 0;
-    transition: opacity 0.6s ease;
-  }
-  body.buehne-ki .ki-hintergrund { opacity: 1; }
-  body.buehne-ki .bildband-ki { display: none; }
+  body.buehne-kaese .karte { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 60px rgba(0, 0, 0, 0.55); }
   body.buehne-ki .karte {
     box-shadow:
       0 0 0 1px rgba(110, 200, 255, 0.14),

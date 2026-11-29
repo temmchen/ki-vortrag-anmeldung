@@ -238,22 +238,27 @@ test('Käsebühne nur in Schritt 3 und auf der Dankesseite mit Käseabend', () =
   for (const z of ['laden', 'ladefehler', 'geschlossen']) assert.equal(logik.kaesebuehne(z, 3, true), false);
 });
 
-test('Bühne je Ansicht: Käse in Schritt 3 und auf der Dankesseite mit Käseabend, sonst KI', () => {
+test('Bühne je Ansicht: Käse in Schritt 3 und auf der Dankesseite mit Käseabend, sonst KI (nie leer)', () => {
   assert.equal(logik.buehne('formular', 1), 'ki');
   assert.equal(logik.buehne('formular', 2), 'ki');
   assert.equal(logik.buehne('formular', 3), 'kaese');
   assert.equal(logik.buehne('formular', 4), 'ki');
   assert.equal(logik.buehne('erfolg', 0, true), 'kaese');
-  assert.equal(logik.buehne('erfolg', 0, false), 'keine');
+  assert.equal(logik.buehne('erfolg', 0, false), 'ki');
+  assert.equal(logik.buehne('erfolg', 0), 'ki');
   for (const z of ['laden', 'ladefehler', 'geschlossen']) assert.equal(logik.buehne(z), 'ki');
 });
 
-test('Käsebühne zeigt das Foto, klein am Handy, groß ab 900 px; die Zeichnung wird nicht mehr geladen', () => {
+test('Käsebühne: Foto als Seitenhintergrund (Handy weichgezeichnet, groß ab 900 px) und als Band in der Karte', () => {
   const css = fs.readFileSync(path.join(WURZEL, 'assets', 'style.css'), 'utf8');
   assert.doesNotMatch(css, /kaesetafel\.svg/);
-  const handy = css.slice(0, css.indexOf('@media (min-width: 640px)', css.indexOf('.bildband {')));
-  assert.match(handy, /\.bildband \{[^}]*url\("kaese-foto-klein\.jpg"\)/);
-  const gross = css.slice(css.indexOf('@media (min-width: 900px)', css.indexOf('.bildband {')));
+  const grenze = css.indexOf('@media (min-width: 900px)', css.indexOf('/* Bühnen'));
+  const handy = css.slice(css.indexOf('/* Bühnen'), grenze);
+  const gross = css.slice(grenze);
+  assert.match(handy, /body::before \{[^}]*image-set\(url\("kaese-foto-klein\.jpg"\) 1x, url\("kaese-foto\.jpg"\) 2x\)/);
+  assert.match(handy, /\.bildband \{[^}]*display: block[^}]*height: 200px[^}]*url\("kaese-foto-klein\.jpg"\)/, 'Band in der Karte auch am Handy');
+  assert.match(handy, /\.buehne-kaese \.bildband-dank \{ display: block/);
+  assert.match(handy, /body::before \{\s*filter: blur\(/, 'Hintergrund am Handy weichgezeichnet');
   assert.match(gross, /url\("kaese-foto\.jpg"\)/);
   for (const [datei, grenze] of [['kaese-foto-klein.jpg', 120], ['kaese-foto.jpg', 300]]) {
     const groesse = fs.statSync(path.join(WURZEL, 'assets', datei)).size;
@@ -274,7 +279,7 @@ test('KI-Bühne: Einbindung über eigene Datei, strenge CSP unverändert, Wirte 
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/, 'kein Inline-Skript');
   assert.match(html, /<body class="buehne-ki">/);
   assert.match(html, /class="ki-hintergrund" aria-hidden="true"/);
-  assert.match(html, /class="bildband bildband-ki" aria-hidden="true"/);
+  assert.doesNotMatch(html, /bildband-ki/, 'KI-Band entfällt, die Animation liegt in der festen Ebene');
   const js = fs.readFileSync(path.join(WURZEL, 'assets', 'buehne-ki.js'), 'utf8');
   assert.doesNotMatch(js, /https?:\/\/|innerHTML|import\s*\(|\beval\(|localStorage|sessionStorage|fetch\(/);
   assert.match(js, /prefers-reduced-motion: reduce/);
@@ -282,6 +287,26 @@ test('KI-Bühne: Einbindung über eigene Datei, strenge CSP unverändert, Wirte 
   const css = fs.readFileSync(path.join(WURZEL, 'assets', 'style.css'), 'utf8');
   assert.match(css, /\.ki-leinwand \{[^}]*pointer-events: none/);
   assert.match(css, /--ki-verlauf:/);
+});
+
+test('Handy: feste, bildschirmfüllende Ebenen und Glaskarte mit Ersatz ohne Unschärfe-Filter', () => {
+  const css = fs.readFileSync(path.join(WURZEL, 'assets', 'style.css'), 'utf8');
+  const ebene = css.match(/\.ki-hintergrund,\s*body::before \{([^}]*)\}/);
+  assert.ok(ebene, 'gemeinsame Regel der Ebenen fehlt');
+  assert.match(ebene[1], /position: fixed/);
+  assert.match(ebene[1], /height: 100lvh/);
+  const handy = css.slice(css.indexOf('@media (max-width: 899.98px)'), css.indexOf('@media (min-width: 900px)', css.indexOf('/* Bühnen')));
+  assert.match(handy, /-webkit-backdrop-filter: blur/);
+  assert.match(handy, /[^-]backdrop-filter: blur/);
+  assert.match(handy, /@supports not/);
+  assert.match(handy, /padding-top: clamp\(72px/);
+  assert.equal((css.match(/[^-(]backdrop-filter:/g) || []).length, 1, 'Unschärfe nur auf der Karte');
+  const html = fs.readFileSync(path.join(WURZEL, 'index.html'), 'utf8');
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(css, /font-size: max\(16px/, 'Eingaben mindestens 16 px: kein Zoom-Sprung');
+  assert.match(handy, /\.navigation \.knopf \{[^}]*min-height: 52px/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /env\(safe-area-inset-left\)/);
 });
 
 test('KI-Bühne: Rechenfunktionen (Pixelverhältnis, Bildrate, Knotenzahl, Kern)', () => {
@@ -294,7 +319,8 @@ test('KI-Bühne: Rechenfunktionen (Pixelverhältnis, Bildrate, Knotenzahl, Kern)
   assert.equal(ki.bildrate(899), 30);
   assert.equal(ki.bildrate(900), 60);
   assert.equal(ki.knotenZahl(0, 200), 0);
-  assert.ok(ki.knotenZahl(390, 200) <= 34, 'am Handy sparsam');
+  assert.ok(ki.knotenZahl(390, 844) <= 46, 'am Handy trotz ganzer Fläche gedeckelt');
+  assert.ok(ki.knotenZahl(899, 1400) <= 46);
   assert.ok(ki.knotenZahl(320, 200) >= 16);
   assert.ok(ki.knotenZahl(1280, 800) > ki.knotenZahl(390, 200));
   assert.ok(ki.knotenZahl(5120, 2880) <= 110, 'Obergrenze am großen Bildschirm');
@@ -304,6 +330,31 @@ test('KI-Bühne: Rechenfunktionen (Pixelverhältnis, Bildrate, Knotenzahl, Kern)
     const k = ki.kernLage(b, 800);
     assert.ok(k.x > b / 2 + 336 && k.x < b, 'Kern bei ' + b + ' px nicht neben der Karte');
   }
+  /* am Handy oben in der freien Zone (mindestens 72 px über der Karte) */
+  for (const [b, h] of [[375, 667], [390, 844], [430, 932], [820, 1180]]) {
+    const k = ki.kernLage(b, h);
+    assert.ok(k.y >= 40 && k.y <= 76, 'Kern bei ' + b + 'x' + h + ' nicht in der freien Zone');
+    assert.ok(k.x > b * 0.5 && k.x < b * 0.85);
+  }
+});
+
+test('KI-Bühne: Einblenden nach der Uhr (spätestens 1 s) und Neubau nur bei echter Größenänderung', () => {
+  const ki = require(path.join(WURZEL, 'assets', 'buehne-ki.js'));
+  assert.ok(ki.EINBLENDZEIT <= 1000);
+  assert.equal(ki.einblendung(0), 0);
+  assert.equal(ki.einblendung(-50), 0);
+  assert.equal(ki.einblendung(1000), 1);
+  assert.equal(ki.einblendung(undefined), 0);
+  assert.ok(ki.einblendung(200) > 0 && ki.einblendung(200) < ki.einblendung(400));
+  const alt = { breite: 390, hoehe: 844, dpr: 2 };
+  assert.equal(ki.neubauNoetig(null, alt), true);
+  assert.equal(ki.neubauNoetig(alt, { breite: 390, hoehe: 0, dpr: 2 }), false);
+  assert.equal(ki.neubauNoetig(alt, { ...alt }), false);
+  assert.equal(ki.neubauNoetig(alt, { breite: 390, hoehe: 520, dpr: 2 }), false, 'Tastatur: nur beschneiden');
+  assert.equal(ki.neubauNoetig(alt, { breite: 390, hoehe: 790, dpr: 2 }), false, 'Adressleiste: nur beschneiden');
+  assert.equal(ki.neubauNoetig(alt, { breite: 390, hoehe: 900, dpr: 2 }), true, 'höhere Fläche braucht Netz');
+  assert.equal(ki.neubauNoetig(alt, { breite: 844, hoehe: 390, dpr: 2 }), true, 'Drehen');
+  assert.equal(ki.neubauNoetig(alt, { breite: 390, hoehe: 844, dpr: 3 }), true);
 });
 
 test('KI-Bühne: Netz ist reproduzierbar, gültig und zusammenhängend genug', () => {

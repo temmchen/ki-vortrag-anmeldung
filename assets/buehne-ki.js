@@ -4,7 +4,8 @@
  *
  * Drei Ebenen treibender Knoten mit Parallaxe, ein sanft pulsierender Kern, aus dem Signale
  * über die Verbindungen ins Netz laufen. Gezeichnet auf <canvas> ohne Bibliothek.
- * Am Handy liegt die Zeichenfläche im Band über den Fragen, ab 900 px im festen Seitenhintergrund.
+ * Die Zeichenfläche liegt bei jeder Breite in der festen, bildschirmfüllenden Ebene .ki-hintergrund;
+ * am Handy steht der Kern oben in der freien Zone über der Glaskarte.
  *
  * Teil 1: reine Rechenfunktionen (auch für die Tests unter Node).
  * Teil 2: Zeichnen im Browser. Fehlt etwas oder tritt ein Fehler auf, bleibt der CSS-Verlauf stehen.
@@ -40,17 +41,20 @@
     return breite < BREITE_GROSS;
   }
 
-  /* Ziel-Bildrate: am Handy (Band) höchstens 30 Bilder/s */
+  /* Dauer des Einblendens in Millisekunden: hängt an der Uhr, nicht an der Zahl der Bilder */
+  const EINBLENDZEIT = 800;
+
+  /* Ziel-Bildrate: am Handy höchstens 30 Bilder/s */
   function bildrate(breite) {
     return istSchmal(breite) ? 30 : 60;
   }
 
-  /* Knotenzahl nach Fläche, am Handy deutlich weniger */
+  /* Knotenzahl nach Fläche; am Handy (ganzer Bildschirm, aber kleiner Prozessor) fest gedeckelt */
   function knotenZahl(breite, hoehe) {
     const b = Math.max(0, Number(breite) || 0);
     const h = Math.max(0, Number(hoehe) || 0);
     if (!b || !h) return 0;
-    if (istSchmal(b)) return Math.round(begrenze((b * h) / 2600, 16, 34));
+    if (istSchmal(b)) return Math.round(begrenze((b * h) / 7000, 18, 46));
     return Math.round(begrenze((b * h) / 10000, 48, 110));
   }
 
@@ -61,10 +65,11 @@
 
   /*
    * Lage des Kerns. Ab 900 px im rechten Seitenrand neben der zentrierten Karte (max. 42rem),
-   * damit er nicht verdeckt wird; im Band rechts, mittig in der Höhe.
+   * damit er nicht verdeckt wird; am Handy rechts oben in der freien Zone über der Karte
+   * (style.css: padding-top der .seite, mindestens 72 px).
    */
   function kernLage(breite, hoehe) {
-    if (istSchmal(breite)) return { x: breite * 0.79, y: hoehe * 0.5 };
+    if (istSchmal(breite)) return { x: breite * 0.7, y: begrenze(hoehe * 0.085, 40, 76) };
     const kartenRand = breite / 2 + 336;
     return { x: Math.min(breite * 0.93, (kartenRand + breite) / 2), y: hoehe * 0.36 };
   }
@@ -168,9 +173,28 @@
     return { knoten, kanten, nachbarn, kern };
   }
 
+  /* Deckkraft des Netzes beim Einblenden nach vergangener Zeit in ms (0 … 1, weich auslaufend) */
+  function einblendung(ms) {
+    const t = begrenze((Number(ms) || 0) / EINBLENDZEIT, 0, 1);
+    return 1 - (1 - t) * (1 - t);
+  }
+
+  /*
+   * Muss das Netz für eine neue Größe neu gebaut werden? Nur bei anderer Breite oder anderem
+   * Pixelverhältnis, wenn die Fläche höher wird oder deutlich (unter 60 %) schrumpft.
+   * Kleinere Höhenänderungen (Tastatur, Adressleiste) beschneiden nur die Zeichenfläche.
+   */
+  function neubauNoetig(alt, neu) {
+    if (!neu || !neu.breite || !neu.hoehe) return false;
+    if (!alt || !alt.breite || !alt.hoehe) return true;
+    if (neu.breite !== alt.breite || neu.dpr !== alt.dpr) return true;
+    return neu.hoehe > alt.hoehe || neu.hoehe < alt.hoehe * 0.6;
+  }
+
   const rechnen = {
-    EBENEN, BREITE_GROSS,
-    pixelVerhaeltnis, istSchmal, bildrate, knotenZahl, impulsGrenze, kernLage, zufallsquelle, baueNetz
+    EBENEN, BREITE_GROSS, EINBLENDZEIT,
+    pixelVerhaeltnis, istSchmal, bildrate, knotenZahl, impulsGrenze, kernLage, zufallsquelle, baueNetz,
+    einblendung, neubauNoetig
   };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -207,9 +231,8 @@
   }
 
   function starte() {
-    const band = document.querySelector('.bildband-ki');
     const hintergrund = document.querySelector('.ki-hintergrund');
-    if (!band || !hintergrund) return;
+    if (!hintergrund) return;
 
     const leinwand = document.createElement('canvas');
     leinwand.className = 'ki-leinwand';
@@ -227,7 +250,8 @@
     let hoehe = 0;
     let dpr = 1;
     let netz = null;
-    let gebaut = '';
+    let gebaut = null;
+    let einblendStart = 0;
     let untergrund = null;
     let schleier = null;
     let raf = 0;
@@ -241,12 +265,6 @@
     let bisKern = 0.6;
     let bisFunke = 1.5;
     const zeiger = { x: 0, y: 0, gx: 0, gy: 0 };
-
-    /* Zeichenfläche in den passenden Wirt hängen: Band (Handy) oder Seitenhintergrund (ab 900 px) */
-    function einhaengen() {
-      const wirt = gross.matches ? hintergrund : band;
-      if (leinwand.parentNode !== wirt) wirt.appendChild(leinwand);
-    }
 
     /* Statischer Untergrund: Verlauf, Lichtwolken, feiner Sternenstaub */
     function baueUntergrund() {
@@ -262,8 +280,10 @@
       g.fillStyle = lin;
       g.fillRect(0, 0, breite, hoehe);
       const m = Math.max(breite, hoehe);
+      const kern = kernLage(breite, hoehe);
+      const hoch = istSchmal(breite);
       [
-        [0.8, 0.38, 0.6, VIOLETT, 0.26],
+        [kern.x / breite, kern.y / hoehe, hoch ? 0.42 : 0.6, VIOLETT, hoch ? 0.3 : 0.26],
         [0.1, 0.9, 0.55, [0, 180, 255], 0.16],
         [0.95, 0.98, 0.4, MAGENTA, 0.13],
         [0.3, 0.12, 0.45, [60, 90, 255], 0.1]
@@ -300,13 +320,14 @@
     }
 
     function groesseSetzen(b, h) {
-      breite = Math.round(b);
-      hoehe = Math.round(h);
-      if (!breite || !hoehe) return;
-      dpr = pixelVerhaeltnis(window.devicePixelRatio);
-      const schl = breite + 'x' + hoehe + '@' + dpr;
-      if (schl === gebaut) return;
-      gebaut = schl;
+      const neu = { breite: Math.round(b), hoehe: Math.round(h), dpr: pixelVerhaeltnis(window.devicePixelRatio) };
+      if (!neubauNoetig(gebaut, neu)) return;
+      gebaut = neu;
+      breite = neu.breite;
+      hoehe = neu.hoehe;
+      dpr = neu.dpr;
+      einblendStart = 0;
+      leinwand.style.height = hoehe + 'px';
       leinwand.width = Math.round(breite * dpr);
       leinwand.height = Math.round(hoehe * dpr);
       netz = baueNetz(breite, hoehe);
@@ -549,6 +570,15 @@
       zeichneImpulse();
       zeichneKnoten();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      /* Einblenden nach der Uhr: der Untergrund deckt das Netz anfangs noch teilweise ab */
+      const jetzt = window.performance && performance.now ? performance.now() : Date.now();
+      if (!einblendStart) einblendStart = jetzt;
+      const deckkraft = ruhig ? 1 : einblendung(jetzt - einblendStart);
+      if (deckkraft < 1) {
+        ctx.globalAlpha = 1 - deckkraft;
+        ctx.drawImage(untergrund, 0, 0);
+        ctx.globalAlpha = 1;
+      }
       ctx.drawImage(schleier, 0, 0);
       if (!leinwand.classList.contains('bereit')) leinwand.classList.add('bereit');
     }
@@ -585,7 +615,8 @@
       raf = window.requestAnimationFrame(bild);
       const intervall = 1000 / bildrate(breite);
       if (letzte && jetzt - letzte < intervall - 2) return;
-      const dt = letzte ? Math.min((jetzt - letzte) / 1000, 0.05) : 0;
+      /* Schritt nach der Uhr; nur lange Lücken (Tab im Hintergrund) werden gekappt */
+      const dt = letzte ? Math.min((jetzt - letzte) / 1000, 0.2) : 0;
       letzte = jetzt;
       zeit += dt;
       schreite(dt);
@@ -625,11 +656,12 @@
       pruefe();
     });
 
-    einhaengen();
+    /* Die feste Ebene ist der Wirt; gemessen wird sie, nicht die Zeichenfläche */
+    hintergrund.appendChild(leinwand);
     if (typeof window.ResizeObserver === 'function') {
-      new window.ResizeObserver(beiGroesse).observe(leinwand);
+      new window.ResizeObserver(beiGroesse).observe(hintergrund);
     } else {
-      const r = leinwand.getBoundingClientRect();
+      const r = hintergrund.getBoundingClientRect();
       sicher(groesseSetzen)(r.width, r.height);
     }
     if (typeof window.IntersectionObserver === 'function') {
@@ -645,7 +677,6 @@
       if (typeof abfrage.addEventListener === 'function') abfrage.addEventListener('change', sicher(fn));
       else if (typeof abfrage.addListener === 'function') abfrage.addListener(sicher(fn));
     };
-    wechsel(gross, einhaengen);
     wechsel(ruhigAbfrage, () => {
       ruhig = ruhigAbfrage.matches;
       if (ruhig) stillbild();

@@ -468,7 +468,7 @@
 
   /**
    * Bereitet die Kurzstatistik des Workers für die Anzeige auf – nur Kategorien und Auswahlen,
-   * die das Formular kennt. Ergebnis { gaeste, kategorien: [{ titel, personen, prozent,
+   * die das Formular kennt. Ergebnis { gaeste, kategorien: [{ titel, personen, gesucht,
    * auswahl: { <Option>: Anzahl }, sonstiges }] } oder null bei unbrauchbaren Daten.
    */
   function tischAnsicht(optionen, daten) {
@@ -486,7 +486,7 @@
       return {
         titel: kat.titel,
         personen: personen,
-        prozent: gaeste > 0 ? Math.round(personen * 100 / gaeste) : 0,
+        gesucht: gaeste > 0 && personen * 4 < gaeste,
         auswahl: auswahl,
         sonstiges: zahl(k.sonstiges)
       };
@@ -649,21 +649,22 @@
       const g = ansicht.gaeste;
       $('tisch-stand').textContent = g === 0
         ? 'Noch hat sich niemand für den Käseabend angemeldet – Sie haben freie Wahl.'
-        : (g === 1 ? '1 Gast' : g + ' Gäste') + ' beim Käseabend angemeldet. So viel Prozent bringen schon etwas aus der Kategorie mit:';
+        : (g === 1 ? '1 Anmeldung' : g + ' Anmeldungen') + ' zum Käseabend. So oft wird schon etwas aus der Kategorie mitgebracht:';
       const liste = $('tisch-balken');
       liste.replaceChildren();
       liste.hidden = g === 0;
+      const meiste = Math.max(1, ...ansicht.kategorien.map((k) => k.personen));
       ansicht.kategorien.forEach((k, i) => {
         const top = Object.keys(k.auswahl).filter((o) => k.auswahl[o] > 0)
           .sort((a, b) => k.auswahl[b] - k.auswahl[a]).slice(0, 3)
           .map((o) => o + ' ' + k.auswahl[o] + '×');
         if (k.sonstiges > 0) top.push('Sonstiges ' + k.sonstiges + '×');
         const balken = el('span', { klasse: 'balken' }, [el('i', {})]);
-        balken.firstChild.style.width = k.prozent + '%';
-        liste.appendChild(el('li', { klasse: k.prozent < 25 ? 'gesucht' : '' }, [
+        balken.firstChild.style.width = Math.round(k.personen * 100 / meiste) + '%';
+        liste.appendChild(el('li', { klasse: k.gesucht ? 'gesucht' : '' }, [
           el('span', { klasse: 'name', text: k.titel }),
           balken,
-          el('span', { klasse: 'prozent', text: k.prozent + ' %' }),
+          el('span', { klasse: 'prozent', text: k.personen + '×', 'aria-label': k.personen + '-mal mitgebracht' }),
           el('span', { klasse: 'details', text: top.length ? top.join(' · ') : 'noch nichts – gern gesehen!' })
         ]));
         Object.keys(k.auswahl).forEach((o) => {

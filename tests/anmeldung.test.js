@@ -454,13 +454,14 @@ test('Kurzstatistik: Adresse und Aufbereitung (nur bekannte Kategorien und Auswa
   assert.equal(a.gaeste, 4);
   assert.deepEqual(a.kategorien.map((k) => k.titel), optionen.kategorien.map((k) => k.titel));
   const wein = a.kategorien.find((k) => k.titel === 'Wein');
-  assert.equal(wein.prozent, 50);
+  assert.equal(wein.personen, 2);
+  assert.equal(wein.gesucht, false);
   assert.equal(wein.auswahl.Rotwein, 2);
   assert.ok(!('Erfunden' in wein.auswahl));
   assert.equal(wein.sonstiges, 1);
-  assert.equal(a.kategorien.find((k) => k.titel === 'Brot').prozent, 100, 'nie über 100 %');
-  assert.equal(a.kategorien.find((k) => k.titel === 'Käse').prozent, 0);
+  assert.equal(a.kategorien.find((k) => k.titel === 'Brot').personen, 4, 'nie mehr als Anmeldungen');
+  assert.equal(a.kategorien.find((k) => k.titel === 'Käse').gesucht, true);
 
   const leer = logik.tischAnsicht(optionen, { ok: true, gaeste: 0, kategorien: {} });
-  assert.ok(leer.kategorien.every((k) => k.prozent === 0));
+  assert.ok(leer.kategorien.every((k) => k.personen === 0 && k.gesucht === false));
 });

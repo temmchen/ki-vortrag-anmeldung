@@ -207,6 +207,6 @@ Die Antwort enthält **nur Zahlen** – keine Namen, Fragen oder freien Texte:
   "kategorien": { "Wein": { "personen": 5, "auswahl": { "Rotwein": 3 }, "sonstiges": 0 } } }
 ```
 
-`gaeste` = Anmeldungen mit Käseabend; `personen` = davon mit etwas aus der Kategorie (Prozent im Formular);
+`gaeste` = Anmeldungen mit Käseabend; `personen` = davon mit etwas aus der Kategorie (im Formular als Anzahl, z. B. „Brot 1×“; „gesucht“ unter einem Viertel der Anmeldungen);
 `sonstiges` = Anzahl freier Angaben (ohne Text). Der Worker hält das Ergebnis 60 s vor und bremst je IP
 (120 Abrufe in 10 Minuten). Fällt der Abruf aus, blendet das Formular die Übersicht einfach aus.

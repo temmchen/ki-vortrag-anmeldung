@@ -686,7 +686,7 @@ body::before {
 .tisch ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
 .tisch li {
   display: grid;
-  grid-template-columns: minmax(5rem, auto) 1fr 3.8rem;
+  grid-template-columns: minmax(5rem, auto) 1fr 2.8rem;
   grid-template-areas: "name balken prozent" "details details details";
   align-items: center;
   column-gap: 0.6rem;
@@ -719,6 +719,6 @@ body::before {
   color: var(--akzent-text);
 }
 @media (max-width: 420px) {
-  .tisch li { grid-template-columns: minmax(4.5rem, auto) 1fr 3.6rem; }
+  .tisch li { grid-template-columns: minmax(4.5rem, auto) 1fr 2.6rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tisch .balken i { transition: none; } }

@@ -70,6 +70,11 @@
     return d.getUTCFullYear() === j && d.getUTCMonth() === m - 1 && d.getUTCDate() === t;
   }
 
+  /** true für eine Uhrzeit HH:MM (00:00 bis 23:59). */
+  function istUhrzeit(wert) {
+    return typeof wert === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(wert);
+  }
+
   function textOderLeer(wert) {
     return typeof wert === 'string' ? wert.trim() : '';
   }
@@ -80,7 +85,7 @@
     const titel = textOderLeer(c.titel);
     if (!titel) throw new Error('Titel fehlt');
     if (!istDatum(c.datum)) throw new Error('Datum ungültig');
-    if (typeof c.beginn !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.beginn)) throw new Error('Beginn ungültig');
+    if (!istUhrzeit(c.beginn)) throw new Error('Beginn ungültig');
     return {
       titel: titel,
       untertitel: textOderLeer(c.untertitel),
@@ -89,6 +94,7 @@
       saal: textOderLeer(c.saal),
       saal_hinweis: textOderLeer(c.saal_hinweis),
       anmeldeschluss: istDatum(c.anmeldeschluss) ? c.anmeldeschluss : '',
+      anmeldeschluss_uhrzeit: istDatum(c.anmeldeschluss) && istUhrzeit(c.anmeldeschluss_uhrzeit) ? c.anmeldeschluss_uhrzeit : '',
       kontakt: textOderLeer(c.kontakt),
       submit_url: textOderLeer(c.submit_url)
     };
@@ -245,10 +251,28 @@
     return wert('year') + '-' + wert('month') + '-' + wert('day');
   }
 
-  /** true, wenn der Anmeldeschluss (letzter Tag bis 23:59 Uhr Luxemburg) vorbei ist. Leer = offen. */
-  function anmeldungGeschlossen(anmeldeschluss, jetzt) {
+  /** Ortszeit „JJJJ-MM-TT HH:MM:SS“ eines Zeitpunkts in einer Zeitzone (24-Stunden-Zählung, 00 bis 23). */
+  function ortszeit(jetzt, zeitzone) {
+    const teile = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zeitzone || ZEITZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    }).formatToParts(jetzt);
+    const wert = (typ) => (teile.find((x) => x.type === typ) || {}).value;
+    return wert('year') + '-' + wert('month') + '-' + wert('day') + ' ' +
+      wert('hour') + ':' + wert('minute') + ':' + wert('second');
+  }
+
+  /**
+   * true, wenn der Anmeldeschluss in Luxemburger Zeit erreicht ist. Mit gültiger uhrzeit (HH:MM) ist ab genau
+   * dieser Uhrzeit geschlossen (21:59:59 offen, 22:00:00 geschlossen); ohne bzw. ungültig gilt das Tagesende
+   * (geschlossen ab 00:00 des Folgetags). Leer = offen. Gerätezeitzone und Sommer-/Winterzeit spielen keine Rolle,
+   * weil die Wanduhrzeit in Luxemburg verglichen wird.
+   */
+  function anmeldungGeschlossen(anmeldeschluss, jetzt, uhrzeit) {
     if (!istDatum(anmeldeschluss)) return false;
-    return ortsdatum(jetzt || new Date(), ZEITZONE) > anmeldeschluss;
+    const zeitpunkt = jetzt || new Date();
+    if (!istUhrzeit(uhrzeit)) return ortsdatum(zeitpunkt, ZEITZONE) > anmeldeschluss;
+    return ortszeit(zeitpunkt, ZEITZONE) >= anmeldeschluss + ' ' + uhrzeit + ':00';
   }
 
   /** submit_url aus der Konfiguration; ?api= nur auf localhost bzw. 127.0.0.1. */
@@ -294,15 +318,18 @@
   }
 
   function fristText(config) {
-    return config.anmeldeschluss ? 'Anmeldung bis ' + formatiereDatum(config.anmeldeschluss, false) : '';
+    if (!config.anmeldeschluss) return '';
+    const text = 'Anmeldung bis ' + formatiereDatum(config.anmeldeschluss, false);
+    return istUhrzeit(config.anmeldeschluss_uhrzeit)
+      ? text + ', ' + formatiereUhrzeit(config.anmeldeschluss_uhrzeit) + ' Uhr' : text;
   }
 
-  /** Bewertet die Antwort des Workers. */
+  /** Bewertet die Antwort des Workers. Erfolg mit "test": true ist eine Testanmeldung (nichts gespeichert). */
   function werteAntwortAus(status, daten) {
     const d = daten && typeof daten === 'object' ? daten : null;
     const meldung = d && typeof d.meldung === 'string' && d.meldung.trim()
       ? Array.from(d.meldung.trim()).slice(0, 300).join('') : '';
-    if ((status === 200 || status === 201) && d && d.ok === true) return { art: 'erfolg' };
+    if ((status === 200 || status === 201) && d && d.ok === true) return { art: 'erfolg', test: d.test === true };
     if (status === 410) return { art: 'geschlossen', meldung: meldung };
     if (status === 422) {
       const felder = d && Array.isArray(d.felder) ? d.felder.filter((x) => typeof x === 'string') : [];
@@ -433,7 +460,7 @@
     ZEITZONE, GRENZEN, ALLGEMEINER_FEHLER, NICHT_FREIGESCHALTET,
     zeichen, bereinigen, pruefeKonfiguration, normalisiereOptionen,
     baueEinsendung, pruefeZustand, pruefeEinsendung,
-    ortsdatum, anmeldungGeschlossen, ermittleSubmitUrl,
+    ortsdatum, ortszeit, anmeldungGeschlossen, ermittleSubmitUrl,
     formatiereDatum, formatiereUhrzeit, terminText, ortText, fristText,
     werteAntwortAus, feldZiel, erzeugeIcs, dateiname, kaesebuehne, buehne
   };
@@ -777,7 +804,7 @@
         aktualisiereFreischaltung();
         return;
       }
-      if (anmeldungGeschlossen(config.anmeldeschluss, new Date())) {
+      if (anmeldungGeschlossen(config.anmeldeschluss, new Date(), config.anmeldeschluss_uhrzeit)) {
         zeigeGeschlossen();
         return;
       }
@@ -826,7 +853,7 @@
       setzeSendet(false);
 
       if (ergebnis.art === 'erfolg') {
-        zeigeErfolg(einsendung);
+        zeigeErfolg(einsendung, ergebnis.test);
       } else if (ergebnis.art === 'geschlossen') {
         zeigeGeschlossen();
       } else if (ergebnis.art === 'validierung') {
@@ -845,8 +872,9 @@
 
     /* Erfolg */
 
-    function zeigeErfolg(e) {
+    function zeigeErfolg(e, testanmeldung) {
       $('erfolg-titel').textContent = 'Vielen Dank, ' + e.vorname + '!';
+      $('erfolg-test').hidden = testanmeldung !== true;
       let text;
       if (e.vortrag && e.kaeseabend) text = 'Ihre Anmeldung für den KI-Vortrag und den Käseabend ist eingegangen. Wir freuen uns auf Sie.';
       else if (e.vortrag) text = 'Ihre Anmeldung für den KI-Vortrag ist eingegangen. Wir freuen uns auf Sie.';
@@ -893,7 +921,7 @@
       }
       submitUrl = ermittleSubmitUrl(config, window.location);
       fuelleKopf();
-      if (anmeldungGeschlossen(config.anmeldeschluss, new Date())) {
+      if (anmeldungGeschlossen(config.anmeldeschluss, new Date(), config.anmeldeschluss_uhrzeit)) {
         zeigeZustand('geschlossen');
         return;
       }

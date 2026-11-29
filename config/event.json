@@ -6,6 +6,7 @@
   "saal": "",
   "saal_hinweis": "Der Saal wird noch bekanntgegeben.",
   "anmeldeschluss": "2026-12-08",
+  "anmeldeschluss_uhrzeit": "22:00",
   "kontakt": "",
   "submit_url": "https://ki-vortrag-anmeldung.temmchen.workers.dev/submit"
 }

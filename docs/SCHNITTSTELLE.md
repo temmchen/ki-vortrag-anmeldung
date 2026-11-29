@@ -27,7 +27,8 @@ https://temmchen.github.io/ki-vortrag-anmeldung/                data/responses/<
 | `beginn` | `HH:MM` | Beginn, Anzeige „ab 16:00 Uhr“ |
 | `saal` | Text, darf leer sein | leer → `saal_hinweis` anzeigen |
 | `saal_hinweis` | Text | Ersatztext, solange `saal` leer ist |
-| `anmeldeschluss` | `JJJJ-MM-TT`, darf leer sein | letzter Tag der Anmeldung (bis 23:59 Uhr Ortszeit Luxemburg). Danach zeigt die Seite „Anmeldung geschlossen“ statt des Formulars. |
+| `anmeldeschluss` | `JJJJ-MM-TT`, darf leer sein | letzter Tag der Anmeldung (reines Datum, andere Programme lesen es so). Ohne `anmeldeschluss_uhrzeit` bis Tagesende (geschlossen ab 00:00 des Folgetags, Ortszeit Luxemburg). Danach zeigt die Seite „Anmeldung geschlossen“ statt des Formulars. |
+| `anmeldeschluss_uhrzeit` | `HH:MM`, optional | Uhrzeit des Anmeldeschlusses am Tag `anmeldeschluss`, Ortszeit Luxemburg (Sommer-/Winterzeit wird berücksichtigt, die Gerätezeitzone nicht). Ab genau dieser Uhrzeit geschlossen (`22:00` → 21:59:59 offen, 22:00:00 geschlossen). Anzeige „Anmeldung bis 8. Dezember 2026, 22:00 Uhr“. Fehlt oder ungültig → Tagesende. |
 | `kontakt` | Text, darf leer sein | Ansprechperson für Rückfragen, nur anzeigen, wenn gefüllt |
 | `submit_url` | URL, darf leer sein | vollständige Adresse des Workers einschließlich `/submit`. Leer → Formular anzeigen, Absenden gesperrt mit Hinweis „Die Anmeldung ist noch nicht freigeschaltet.“ |
 
@@ -94,13 +95,13 @@ Alle Antworten sind JSON (`Content-Type: application/json; charset=utf-8`).
 
 | Status | `fehler` | Wann |
 |---|---|---|
-| 201 | – | gespeichert: `{ "ok": true, "id": "<id>" }` |
+| 201 | – | gespeichert: `{ "ok": true, "id": "<id>" }`; optional zusätzlich `"test": true` (Testanmeldung, es wurde nichts gespeichert) |
 | 200 | – | Köderfeld gefüllt: `{ "ok": true, "id": "" }`, es wird nichts gespeichert |
 | 400 | `ungueltiges_json` | Rumpf ist kein JSON-Objekt |
 | 403 | `herkunft_nicht_erlaubt` | `Origin` fehlt oder passt nicht zu `ALLOWED_ORIGIN` |
 | 404 | `nicht_gefunden` | anderer Pfad |
 | 405 | `methode_nicht_erlaubt` | andere Methode als POST/OPTIONS auf `/submit` |
-| 410 | `anmeldung_geschlossen` | Anmeldeschluss überschritten |
+| 410 | `anmeldung_geschlossen` | Anmeldeschluss erreicht (ab genau `ANMELDESCHLUSS`) |
 | 413 | `zu_gross` | Rumpf über 16 KB |
 | 415 | `falscher_inhaltstyp` | kein `application/json` |
 | 422 | `validierung` | Feldfehler, zusätzlich `"felder": ["vorname", "mitbringsel[0].sonstiges"]` |
@@ -119,6 +120,11 @@ stillschweigend.
 
 Weitere Wege: `OPTIONS /submit` → 204 mit CORS-Kopfzeilen; `GET /health` → 200 `{ "ok": true }` (ohne CORS-Freigabe).
 
+Optionales Antwortfeld `test`: Steht in einer Erfolgsantwort `"test": true`, war es eine Testanmeldung; der Worker hat
+alle Prüfungen durchlaufen, aber nichts gespeichert. Das Formular verhält sich wie bei jeder Anmeldung und zeigt auf der
+Dankesseite zusätzlich den Hinweis „Testanmeldung – es wurde nichts gespeichert.“ Fehlt das Feld oder ist es nicht
+genau `true`, gilt die Antwort als normale Anmeldung. Wann eine Anmeldung als Test gilt, entscheidet allein der Worker.
+
 ### CORS
 
 - `Access-Control-Allow-Origin: <ALLOWED_ORIGIN>` nur, wenn die `Origin` der Anfrage genau `ALLOWED_ORIGIN` ist; nie `*`.
@@ -131,7 +137,9 @@ Weitere Wege: `OPTIONS /submit` → 204 mit CORS-Kopfzeilen; `GET /health` → 2
 - Köderfeld `website`, Größen- und Längengrenzen, Prüfung von `Origin` und `Content-Type`.
 - Rate-Limit: je IP-Adresse (`CF-Connecting-IP`) höchstens 5 Einsendungen in 10 Minuten, im Speicher des Workers
   (einfach, pro Worker-Instanz, übersteht keinen Neustart).
-- Anmeldeschluss: Variable `ANMELDESCHLUSS` (ISO-Zeit mit Zone, z. B. `2026-12-08T23:59:59+01:00`); leer = offen.
+- Anmeldeschluss: Variable `ANMELDESCHLUSS` (ISO-Zeit mit Zone, z. B. `2026-12-08T22:00:00+01:00`); ab genau diesem
+  Zeitpunkt 410 (Vergleich `>=`), eine Sekunde davor wird noch angenommen; leer = offen. Muss zu `anmeldeschluss` +
+  `anmeldeschluss_uhrzeit` in `config/event.json` passen.
 
 ## 5. Speicherung im privaten Repo
 
@@ -173,7 +181,7 @@ Der Worker bereinigt die Einsendung, entfernt `website`, ergänzt `id` und `eing
 | `ALLOWED_ORIGIN` | Secret | `https://temmchen.github.io` |
 | `GITHUB_REPO` | Variable in `wrangler.toml` | `temmchen/ki-vortrag-anmeldung-daten` |
 | `GITHUB_BRANCH` | Variable | `main` |
-| `ANMELDESCHLUSS` | Variable | `2026-12-08T23:59:59+01:00` |
+| `ANMELDESCHLUSS` | Variable | `2026-12-08T22:00:00+01:00` |
 | `GITHUB_API` | Variable, optional | Standard `https://api.github.com`; nur für lokale Tests auf einen Attrappen-Server umstellen |
 
 ## 6. Auswertung

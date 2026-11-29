@@ -155,21 +155,43 @@ test('Prüfung meldet fehlende Pflichtangaben und zu lange Texte', () => {
   assert.deepEqual(logik.pruefeZustand(lang, optionen).map((f) => f.feld), ['sonstiges:1']);
 });
 
-test('Anmeldeschluss: 8.12. 23:59 Luxemburg offen, 9.12. 00:00 geschlossen', () => {
+test('Anmeldeschluss aus event.json: 8.12. 21:59:59 Luxemburg offen, ab 22:00:00 geschlossen', () => {
   assert.equal(config.anmeldeschluss, '2026-12-08');
-  const offen = new Date('2026-12-08T22:59:00Z');      // 23:59 Uhr in Luxemburg (MEZ)
+  assert.equal(config.anmeldeschluss_uhrzeit, '22:00');
+  const zu = (iso) => logik.anmeldungGeschlossen(config.anmeldeschluss, new Date(iso), config.anmeldeschluss_uhrzeit);
+  assert.equal(zu('2026-12-08T20:59:00Z'), false, '21:59 MEZ');
+  assert.equal(zu('2026-12-08T20:59:59Z'), false, '21:59:59 MEZ');
+  assert.equal(zu('2026-12-08T20:59:59.999Z'), false, '21:59:59,999 MEZ');
+  assert.equal(zu('2026-12-08T21:00:00Z'), true, '22:00:00 MEZ');
+  assert.equal(zu('2026-12-08T21:00:01Z'), true, '22:00:01 MEZ');
+  assert.equal(zu('2026-12-09T08:00:00Z'), true, 'Folgetag');
+  assert.equal(zu('2026-12-07T21:30:00Z'), false, 'Vortag nach 22 Uhr');
+  assert.equal(logik.anmeldungGeschlossen('', new Date('2026-12-09T08:00:00Z'), '22:00'), false, 'leer = offen');
+});
+
+test('Anmeldeschluss ohne oder mit ungültiger Uhrzeit: Tagesende wie bisher', () => {
+  const offen = new Date('2026-12-08T22:59:59Z');      // 23:59:59 Uhr in Luxemburg (MEZ)
   const geschlossen = new Date('2026-12-08T23:00:00Z'); // 00:00 Uhr am 9.12. in Luxemburg
-  assert.equal(logik.anmeldungGeschlossen(config.anmeldeschluss, offen), false);
-  assert.equal(logik.anmeldungGeschlossen(config.anmeldeschluss, new Date('2026-12-08T22:59:59Z')), false);
-  assert.equal(logik.anmeldungGeschlossen(config.anmeldeschluss, geschlossen), true);
-  assert.equal(logik.anmeldungGeschlossen('', geschlossen), false, 'leer = offen');
+  for (const uhrzeit of [undefined, '', '24:00', '22', '22:00:00', '7:30', 2200, null]) {
+    assert.equal(logik.anmeldungGeschlossen('2026-12-08', offen, uhrzeit), false, String(uhrzeit));
+    assert.equal(logik.anmeldungGeschlossen('2026-12-08', geschlossen, uhrzeit), true, String(uhrzeit));
+  }
+  const ohne = Object.assign({}, JSON.parse(fs.readFileSync(path.join(WURZEL, 'config', 'event.json'), 'utf8')));
+  delete ohne.anmeldeschluss_uhrzeit;
+  const c = logik.pruefeKonfiguration(ohne);
+  assert.equal(c.anmeldeschluss_uhrzeit, '');
+  assert.equal(logik.fristText(c), 'Anmeldung bis 8. Dezember 2026');
+  assert.equal(logik.pruefeKonfiguration(Object.assign({}, ohne, { anmeldeschluss_uhrzeit: '25:00' })).anmeldeschluss_uhrzeit, '');
+  assert.equal(logik.pruefeKonfiguration(Object.assign({}, ohne, { anmeldeschluss: '', anmeldeschluss_uhrzeit: '22:00' })).anmeldeschluss_uhrzeit, '');
 });
 
 test('Anmeldeschluss hängt nicht von der Gerätezeitzone ab', () => {
   const vorher = process.env.TZ;
   try {
-    for (const tz of ['Pacific/Auckland', 'America/Los_Angeles', 'UTC']) {
+    for (const tz of ['Pacific/Auckland', 'America/Los_Angeles', 'Asia/Kolkata', 'Europe/London', 'UTC', 'Europe/Luxembourg']) {
       process.env.TZ = tz;
+      assert.equal(logik.anmeldungGeschlossen('2026-12-08', new Date('2026-12-08T20:59:59Z'), '22:00'), false, tz);
+      assert.equal(logik.anmeldungGeschlossen('2026-12-08', new Date('2026-12-08T21:00:00Z'), '22:00'), true, tz);
       assert.equal(logik.anmeldungGeschlossen('2026-12-08', new Date('2026-12-08T22:59:00Z')), false, tz);
       assert.equal(logik.anmeldungGeschlossen('2026-12-08', new Date('2026-12-08T23:00:00Z')), true, tz);
     }
@@ -177,6 +199,17 @@ test('Anmeldeschluss hängt nicht von der Gerätezeitzone ab', () => {
     if (vorher === undefined) delete process.env.TZ;
     else process.env.TZ = vorher;
   }
+});
+
+test('Anmeldeschluss mit Uhrzeit auch in der Sommerzeit richtig (MESZ, UTC+2)', () => {
+  // 22:00 MESZ = 20:00 UTC; Wechseltage 29.3. und 25.10.2026
+  assert.equal(logik.anmeldungGeschlossen('2026-07-15', new Date('2026-07-15T19:59:59Z'), '22:00'), false);
+  assert.equal(logik.anmeldungGeschlossen('2026-07-15', new Date('2026-07-15T20:00:00Z'), '22:00'), true);
+  assert.equal(logik.anmeldungGeschlossen('2026-03-29', new Date('2026-03-29T19:59:59Z'), '22:00'), false);
+  assert.equal(logik.anmeldungGeschlossen('2026-03-29', new Date('2026-03-29T20:00:00Z'), '22:00'), true);
+  assert.equal(logik.anmeldungGeschlossen('2026-10-25', new Date('2026-10-25T20:59:59Z'), '22:00'), false);
+  assert.equal(logik.anmeldungGeschlossen('2026-10-25', new Date('2026-10-25T21:00:00Z'), '22:00'), true);
+  assert.equal(logik.ortszeit(new Date('2026-12-08T23:00:00Z')), '2026-12-09 00:00:00', 'nie 24:00');
 });
 
 test('?api= gilt nur auf localhost und 127.0.0.1', () => {
@@ -193,7 +226,7 @@ test('?api= gilt nur auf localhost und 127.0.0.1', () => {
 
 test('Termin- und Fristtexte aus event.json', () => {
   assert.equal(logik.terminText(config), 'Donnerstag, 10. Dezember 2026, ab 16:00 Uhr');
-  assert.equal(logik.fristText(config), 'Anmeldung bis 8. Dezember 2026');
+  assert.equal(logik.fristText(config), 'Anmeldung bis 8. Dezember 2026, 22:00 Uhr');
   assert.equal(logik.ortText(config), 'Der Saal wird noch bekanntgegeben.');
   assert.equal(logik.ortText(Object.assign({}, config, { saal: 'Aula' })), 'Aula');
 });
@@ -210,6 +243,29 @@ test('Antworten des Workers werden richtig eingeordnet', () => {
   assert.equal(logik.werteAntwortAus(429, { ok: false, meldung: 'Zu viele Anfragen.' }).meldung, 'Zu viele Anfragen.');
   assert.equal(logik.werteAntwortAus(502, null).meldung, logik.ALLGEMEINER_FEHLER);
   assert.equal(logik.werteAntwortAus(201, { ok: false }).art, 'fehler');
+});
+
+test('Testanmeldung: Erfolg mit test: true wird erkannt, sonst nicht', () => {
+  // neutrales Beispiel: welche Person als Test gilt, entscheidet allein der Worker
+  const antwort = { ok: true, id: '20261201T101500Z-mustermann-erika-a3f9', test: true };
+  assert.deepEqual(logik.werteAntwortAus(201, antwort), { art: 'erfolg', test: true });
+  assert.deepEqual(logik.werteAntwortAus(201, { ok: true, id: antwort.id }), { art: 'erfolg', test: false });
+  assert.deepEqual(logik.werteAntwortAus(200, { ok: true, id: '' }), { art: 'erfolg', test: false });
+  for (const wert of ['true', 1, 'ja', null, false]) {
+    assert.equal(logik.werteAntwortAus(201, { ok: true, id: antwort.id, test: wert }).test, false, String(wert));
+  }
+  assert.equal(logik.werteAntwortAus(502, { ok: false, fehler: 'speichern_fehlgeschlagen', test: true }).art, 'fehler');
+});
+
+test('Testanmeldung: Hinweis auf der Dankesseite, sonst verborgen', () => {
+  const html = fs.readFileSync(path.join(WURZEL, 'index.html'), 'utf8');
+  const erfolg = /<section id="zustand-erfolg"[\s\S]*?<\/section>/.exec(html)[0];
+  assert.match(erfolg, /<p id="erfolg-test" class="hinweis-test" hidden>Testanmeldung – es wurde nichts gespeichert\.<\/p>/);
+  const js = fs.readFileSync(path.join(WURZEL, 'assets', 'app.js'), 'utf8');
+  assert.match(js, /\$\('erfolg-test'\)\.hidden = testanmeldung !== true;/);
+  assert.match(js, /zeigeErfolg\(einsendung, ergebnis\.test\)/);
+  const css = fs.readFileSync(path.join(WURZEL, 'assets', 'style.css'), 'utf8');
+  assert.match(css, /\.hinweis-test \{/);
 });
 
 test('Kalenderdatei ohne Namen, Ortszeit Luxemburg', () => {

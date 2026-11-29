@@ -393,6 +393,15 @@ input[type="text"]:focus, textarea:focus {
   font-weight: 600;
 }
 
+/* Dankesseite einer Testanmeldung (Antwort mit "test": true): dezent, aber eindeutig */
+.hinweis-test {
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--text-leise);
+  border-radius: var(--radius-klein);
+  color: var(--text-leise);
+  font-size: 0.9375rem;
+}
+
 .meldung-fehler {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;

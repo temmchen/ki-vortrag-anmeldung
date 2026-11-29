@@ -135,8 +135,8 @@ genau `true`, gilt die Antwort als normale Anmeldung. Wann eine Anmeldung als Te
 ### Schutz
 
 - Köderfeld `website`, Größen- und Längengrenzen, Prüfung von `Origin` und `Content-Type`.
-- Rate-Limit: je IP-Adresse (`CF-Connecting-IP`) höchstens 5 Einsendungen in 10 Minuten, im Speicher des Workers
-  (einfach, pro Worker-Instanz, übersteht keinen Neustart).
+- Rate-Limit je IP-Adresse (`CF-Connecting-IP`): seit 29.11.2026 abgeschaltet, weil sich im Schulnetz alle einen
+  Anschluss teilen. Einschaltbar über `rateMax` (Einsendungen in 10 Minuten, im Speicher des Workers); 429 tritt dann wieder auf.
 - Anmeldeschluss: Variable `ANMELDESCHLUSS` (ISO-Zeit mit Zone, z. B. `2026-12-08T22:00:00+01:00`); ab genau diesem
   Zeitpunkt 410 (Vergleich `>=`), eine Sekunde davor wird noch angenommen; leer = offen. Muss zu `anmeldeschluss` +
   `anmeldeschluss_uhrzeit` in `config/event.json` passen.
